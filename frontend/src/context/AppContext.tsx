@@ -1,12 +1,10 @@
 // ---------------------------------------------------------------------------
-// Global application store (Phase 1).
+// Global application store connected to backend per-user persistence.
 //
-// Holds preferences, the weekly plan and the workout log, and persists them to
-// localStorage so the app feels like a real product across refreshes.
-//
-// IMPORTANT: This is the single boundary between the UI and "data access".
-// In Phase 2 the internals of these functions will be swapped for REST calls to
-// the backend, while the component code that consumes `useApp()` stays the same.
+// When an authenticated user is active, preferences, weekly plan, and workout
+// logs are loaded from and saved to `/api/fitness` strictly under that user's
+// ID. When signed out, state clears immediately so no user ever sees another's
+// records.
 // ---------------------------------------------------------------------------
 
 import {
@@ -15,6 +13,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -27,20 +26,21 @@ import type {
   Preferences,
   Toast,
 } from '../types';
+import { generateAiPlan, getFitnessData, saveFitnessData } from '../api/client';
+import { syncFitnessStateToFirestore } from '../services/firestoreSync';
+import { useOptionalAuth } from './AuthContext';
 import { EXERCISES } from '../data/exercises';
 import { DEFAULT_PREFERENCES, SAMPLE_LOG } from '../data/mockData';
 import { generatePlan, toActivity } from '../logic/planner';
 import { todayISO } from '../utils/date';
 import { uid } from '../utils/id';
 
-const STORAGE_KEY = 'fitness-planner:v1';
-
-/** Shape persisted to localStorage. */
 interface PersistedState {
   preferences: Preferences;
   plan: PlanDay[];
   log: LogEntry[];
   variant: number;
+  planSummary: string;
 }
 
 interface AppContextValue {
@@ -48,7 +48,10 @@ interface AppContextValue {
   preferences: Preferences;
   plan: PlanDay[];
   log: LogEntry[];
+  planSummary: string;
   toasts: Toast[];
+  loadingFitness: boolean;
+  generatingPlan: boolean;
   /** True when preferences changed but the plan has not been regenerated yet. */
   planOutdated: boolean;
 
@@ -57,7 +60,7 @@ interface AppContextValue {
   toggleDay: (day: DayOfWeek) => void;
   toggleEquipment: (equipment: Preferences['equipment'][number]) => void;
   setMinutes: (minutes: number) => void;
-  regeneratePlan: () => void;
+  regeneratePlan: () => Promise<void>;
 
   // ---- plan editing ----
   addExerciseToPlan: (day: DayOfWeek, exercise: Exercise) => void;
@@ -75,6 +78,7 @@ interface AppContextValue {
   // ---- data utilities ----
   resetToSample: () => void;
   clearAll: () => void;
+  reloadFitnessData: () => Promise<void>;
 
   // ---- toasts ----
   pushToast: (type: Toast['type'], message: string) => void;
@@ -83,44 +87,134 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-/** Read persisted state, falling back to a ready-to-use sample workspace. */
-function loadInitialState(): PersistedState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PersistedState;
-      if (parsed.preferences && parsed.plan && parsed.log) return parsed;
-    }
-  } catch {
-    // Corrupted storage -> fall through to defaults.
-  }
+function createEmptyState(): PersistedState {
   const preferences = { ...DEFAULT_PREFERENCES };
   return {
     preferences,
     plan: generatePlan(preferences, EXERCISES),
-    log: SAMPLE_LOG,
+    log: [],
     variant: 0,
+    planSummary: '',
   };
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PersistedState>(loadInitialState);
+  const auth = useOptionalAuth();
+  const authUserId = auth?.user?.id ?? null;
+
+  const [state, setState] = useState<PersistedState>(createEmptyState);
+  const [loadingFitness, setLoadingFitness] = useState(false);
+  const [generatingPlan, setGeneratingPlan] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  // Persist on every change.
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Storage may be unavailable (private mode); the app still works in memory.
+  // Track whether current state is hydrated from the backend for authUserId,
+  // and serialize persistence calls so rapid clicks never overwrite newer state.
+  const hydratedUserRef = useRef<string | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const stateRef = useRef<PersistedState>(state);
+  stateRef.current = state;
+
+  const authUser = auth?.user ?? null;
+  const firebaseReady = auth?.firebaseReady ?? false;
+  const firebaseUser = auth?.firebaseUser ?? null;
+
+  const persistToBackend = useCallback(
+    (nextState: PersistedState, userId: string | null) => {
+      if (!userId || hydratedUserRef.current !== userId) return;
+      saveChainRef.current = saveChainRef.current
+        .then(async () => {
+          if (hydratedUserRef.current !== userId) return;
+          await saveFitnessData({
+            preferences: nextState.preferences,
+            plan: nextState.plan,
+            log: nextState.log,
+            variant: nextState.variant,
+            planSummary: nextState.planSummary,
+          });
+          if (firebaseReady && firebaseUser && authUser) {
+            await syncFitnessStateToFirestore({
+              appUser: authUser,
+              preferences: nextState.preferences,
+              plan: nextState.plan,
+              log: nextState.log,
+              variant: nextState.variant,
+              planSummary: nextState.planSummary,
+            }).catch(() => {
+              // Structured diagnostics are logged by handleFirestoreError.
+            });
+          }
+        })
+        .catch(() => {
+          // Keep UI responsive; transient errors can be retried on next mutation.
+        });
+    },
+    [authUser, firebaseReady, firebaseUser],
+  );
+
+  const updateState = useCallback(
+    (updater: PersistedState | ((prev: PersistedState) => PersistedState)) => {
+      setState((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        persistToBackend(next, authUserId);
+        return next;
+      });
+    },
+    [authUserId, persistToBackend],
+  );
+
+  const reloadFitnessData = useCallback(async () => {
+    if (!authUserId) {
+      hydratedUserRef.current = null;
+      setState(createEmptyState());
+      return;
     }
-  }, [state]);
+
+    setLoadingFitness(true);
+    try {
+      const data = await getFitnessData();
+      hydratedUserRef.current = authUserId;
+      setState({
+        preferences: data.preferences,
+        plan: data.plan,
+        log: data.log,
+        variant: data.variant ?? 0,
+        planSummary: data.planSummary ?? '',
+      });
+      if (firebaseReady && firebaseUser && authUser) {
+        void syncFitnessStateToFirestore({
+          appUser: authUser,
+          onboarding: data.onboardingProfile ?? null,
+          preferences: data.preferences,
+          plan: data.plan,
+          log: data.log,
+          variant: data.variant ?? 0,
+          planSummary: data.planSummary ?? '',
+        }).catch(() => {
+          // Non-blocking sync; structured errors logged by handleFirestoreError.
+        });
+      }
+    } catch {
+      hydratedUserRef.current = authUserId;
+    } finally {
+      setLoadingFitness(false);
+    }
+  }, [authUser, authUserId, firebaseReady, firebaseUser]);
+
+  useEffect(() => {
+    if (!auth) return;
+    if (!authUserId) {
+      hydratedUserRef.current = null;
+      setState(createEmptyState());
+      setLoadingFitness(false);
+      return;
+    }
+    void reloadFitnessData();
+  }, [auth, authUserId, reloadFitnessData]);
 
   // ------------------------------ toasts --------------------------------
   const pushToast = useCallback((type: Toast['type'], message: string) => {
     const toast: Toast = { id: uid('toast'), type, message };
     setToasts((prev) => [...prev, toast]);
-    // Auto-dismiss after 3.2s.
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== toast.id));
     }, 3200);
@@ -131,93 +225,126 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // --------------------------- preferences ------------------------------
-  // Any preference change regenerates the plan so rest days and equipment
-  // always stay in sync (this is the "automatic weekly planner" behaviour).
   const setGoal = useCallback(
     (goal: Preferences['goal']) => {
-      setState((prev) => {
+      updateState((prev) => {
         const next = { ...prev.preferences, goal };
         return { ...prev, preferences: next, plan: generatePlan(next, EXERCISES, prev.variant) };
       });
       pushToast('success', 'Goal updated — schedule refreshed.');
     },
-    [pushToast],
+    [pushToast, updateState],
   );
 
   const toggleDay = useCallback(
     (day: DayOfWeek) => {
-      setState((prev) => {
+      updateState((prev) => {
         const has = prev.preferences.days.includes(day);
         const days = has
           ? prev.preferences.days.filter((d) => d !== day)
           : [...prev.preferences.days, day];
-        // Keep days in week order for readability.
         const order: DayOfWeek[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         days.sort((a, b) => order.indexOf(a) - order.indexOf(b));
         const next = { ...prev.preferences, days };
         return { ...prev, preferences: next, plan: generatePlan(next, EXERCISES, prev.variant) };
       });
     },
-    [],
+    [updateState],
   );
 
-  const toggleEquipment = useCallback((equipment: Preferences['equipment'][number]) => {
-    setState((prev) => {
-      const has = prev.preferences.equipment.includes(equipment);
-      let next = has
-        ? prev.preferences.equipment.filter((e) => e !== equipment)
-        : [...prev.preferences.equipment, equipment];
-      // Never leave the user with zero equipment options.
-      if (next.length === 0) next = ['none'];
-      const prefs = { ...prev.preferences, equipment: next };
-      return { ...prev, preferences: prefs, plan: generatePlan(prefs, EXERCISES, prev.variant) };
-    });
-  }, []);
+  const toggleEquipment = useCallback(
+    (equipment: Preferences['equipment'][number]) => {
+      updateState((prev) => {
+        const has = prev.preferences.equipment.includes(equipment);
+        let next = has
+          ? prev.preferences.equipment.filter((e) => e !== equipment)
+          : [...prev.preferences.equipment, equipment];
+        if (next.length === 0) next = ['none'];
+        const prefs = { ...prev.preferences, equipment: next };
+        return { ...prev, preferences: prefs, plan: generatePlan(prefs, EXERCISES, prev.variant) };
+      });
+    },
+    [updateState],
+  );
 
-  const setMinutes = useCallback((minutes: number) => {
-    setState((prev) => {
-      const prefs = { ...prev.preferences, minutesPerSession: minutes };
-      return { ...prev, preferences: prefs, plan: generatePlan(prefs, EXERCISES, prev.variant) };
-    });
-  }, []);
+  const setMinutes = useCallback(
+    (minutes: number) => {
+      updateState((prev) => {
+        const prefs = { ...prev.preferences, minutesPerSession: minutes };
+        return { ...prev, preferences: prefs, plan: generatePlan(prefs, EXERCISES, prev.variant) };
+      });
+    },
+    [updateState],
+  );
 
-  const regeneratePlan = useCallback(() => {
-    setState((prev) => {
-      const variant = prev.variant + 1;
-      return {
+  const regeneratePlan = useCallback(async () => {
+    if (!authUserId) {
+      updateState((prev) => {
+        const variant = prev.variant + 1;
+        return {
+          ...prev,
+          variant,
+          plan: generatePlan(prev.preferences, EXERCISES, variant),
+        };
+      });
+      pushToast('success', 'New weekly plan generated.');
+      return;
+    }
+
+    setGeneratingPlan(true);
+    try {
+      // Wait for any queued preference saves so backend reads/overrides cleanly.
+      await saveChainRef.current;
+      const generated = await generateAiPlan(stateRef.current.preferences);
+      setState((prev) => ({
         ...prev,
-        variant,
-        plan: generatePlan(prev.preferences, EXERCISES, variant),
-      };
-    });
-    pushToast('success', 'New weekly plan generated.');
-  }, [pushToast]);
+        preferences: generated.preferences,
+        plan: generated.plan,
+        variant: generated.variant ?? prev.variant + 1,
+        planSummary: generated.planSummary ?? prev.planSummary,
+      }));
+      pushToast('success', 'New personalized AI plan generated.');
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to generate your AI workout plan right now.';
+      pushToast('error', message);
+    } finally {
+      setGeneratingPlan(false);
+    }
+  }, [authUserId, pushToast, updateState]);
 
   // --------------------------- plan editing -----------------------------
   const mutateDay = useCallback(
     (day: DayOfWeek, fn: (d: PlanDay) => PlanDay) => {
-      setState((prev) => ({
+      updateState((prev) => ({
         ...prev,
         plan: prev.plan.map((d) => (d.day === day ? fn(d) : d)),
       }));
     },
-    [],
+    [updateState],
   );
 
   const addExerciseToPlan = useCallback(
     (day: DayOfWeek, exercise: Exercise) => {
-      mutateDay(day, (d) => {
-        const activity = toActivity(exercise, state.preferences.goal, exercise.estimatedMinutes);
+      updateState((prev) => {
+        const activity = toActivity(exercise, prev.preferences.goal, exercise.estimatedMinutes);
         return {
-          ...d,
-          isRest: false,
-          label: d.label === 'Rest & Recovery' ? 'Custom session' : d.label,
-          activities: [...d.activities, activity],
+          ...prev,
+          plan: prev.plan.map((d) =>
+            d.day === day
+              ? {
+                  ...d,
+                  isRest: false,
+                  label: d.label === 'Rest & Recovery' ? 'Custom session' : d.label,
+                  activities: [...d.activities, activity],
+                }
+              : d,
+          ),
         };
       });
       pushToast('success', `“${exercise.name}” added to ${day}.`);
     },
-    [mutateDay, pushToast, state.preferences.goal],
+    [pushToast, updateState],
   );
 
   const removeActivity = useCallback(
@@ -227,7 +354,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return {
           ...d,
           activities,
-          // Turn the day back into a rest day if nothing is left.
           isRest: activities.length === 0,
           label: activities.length === 0 ? 'Rest & Recovery' : d.label,
         };
@@ -250,7 +376,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const moveActivity = useCallback(
     (from: DayOfWeek, to: DayOfWeek, activityId: string) => {
       if (from === to) return;
-      setState((prev) => {
+      updateState((prev) => {
         const fromDay = prev.plan.find((d) => d.day === from);
         const activity = fromDay?.activities.find((a) => a.id === activityId);
         if (!activity) return prev;
@@ -281,27 +407,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
       pushToast('success', `Moved to ${to}.`);
     },
-    [pushToast],
+    [pushToast, updateState],
   );
 
   const toggleActivityComplete = useCallback(
     (day: DayOfWeek, activityId: string) => {
-      setState((prev) => {
-        const target = prev.plan.find((d) => d.day === day)?.activities.find((a) => a.id === activityId);
+      updateState((prev) => {
+        const target = prev.plan
+          .find((d) => d.day === day)
+          ?.activities.find((a) => a.id === activityId);
         if (!target) return prev;
 
         const nowComplete = !target.completed;
         const plan = prev.plan.map((d) =>
           d.day === day
-            ? { ...d, activities: d.activities.map((a) => (a.id === activityId ? { ...a, completed: nowComplete } : a)) }
+            ? {
+                ...d,
+                activities: d.activities.map((a) =>
+                  a.id === activityId ? { ...a, completed: nowComplete } : a,
+                ),
+              }
             : d,
         );
 
         let log = prev.log;
         if (nowComplete) {
-          // Auto-record the completion in the workout log.
           const alreadyLogged = prev.log.some(
-            (e) => e.date === todayISO() && e.exerciseId === target.exerciseId && e.notes === 'From plan',
+            (e) =>
+              e.date === todayISO() &&
+              e.exerciseId === target.exerciseId &&
+              e.notes === 'From plan',
           );
           if (!alreadyLogged) {
             log = [
@@ -320,22 +455,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ];
           }
         } else {
-          // Remove the matching auto-created entry.
           log = prev.log.filter(
-            (e) => !(e.date === todayISO() && e.exerciseId === target.exerciseId && e.notes === 'From plan'),
+            (e) =>
+              !(
+                e.date === todayISO() &&
+                e.exerciseId === target.exerciseId &&
+                e.notes === 'From plan'
+              ),
           );
         }
 
         return { ...prev, plan, log };
       });
     },
-    [],
+    [updateState],
   );
 
   // ---------------------------- workout log -----------------------------
   const addLog = useCallback(
     (entry: Omit<LogEntry, 'id' | 'createdAt'>) => {
-      setState((prev) => ({
+      updateState((prev) => ({
         ...prev,
         log: [
           { ...entry, id: uid('log'), createdAt: new Date().toISOString() },
@@ -344,44 +483,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       pushToast('success', 'Workout record saved.');
     },
-    [pushToast],
+    [pushToast, updateState],
   );
 
   const updateLog = useCallback(
     (id: string, patch: Partial<LogEntry>) => {
-      setState((prev) => ({
+      updateState((prev) => ({
         ...prev,
         log: prev.log.map((e) => (e.id === id ? { ...e, ...patch } : e)),
       }));
       pushToast('success', 'Workout record updated.');
     },
-    [pushToast],
+    [pushToast, updateState],
   );
 
   const deleteLog = useCallback(
     (id: string) => {
-      setState((prev) => ({ ...prev, log: prev.log.filter((e) => e.id !== id) }));
+      updateState((prev) => ({ ...prev, log: prev.log.filter((e) => e.id !== id) }));
       pushToast('info', 'Workout record deleted.');
     },
-    [pushToast],
+    [pushToast, updateState],
   );
 
   const clearLog = useCallback(() => {
-    setState((prev) => ({ ...prev, log: [] }));
+    updateState((prev) => ({ ...prev, log: [] }));
     pushToast('info', 'Workout history cleared.');
-  }, [pushToast]);
+  }, [pushToast, updateState]);
 
   // -------------------------- data utilities ----------------------------
   const resetToSample = useCallback(() => {
     const preferences = { ...DEFAULT_PREFERENCES };
-    setState({
+    updateState({
       preferences,
       plan: generatePlan(preferences, EXERCISES),
       log: SAMPLE_LOG,
       variant: 0,
+      planSummary: '',
     });
     pushToast('success', 'Sample data restored.');
-  }, [pushToast]);
+  }, [pushToast, updateState]);
 
   const clearAll = useCallback(() => {
     const preferences: Preferences = {
@@ -390,23 +530,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
       equipment: ['none'],
       minutesPerSession: 30,
     };
-    setState({
+    updateState({
       preferences,
       plan: generatePlan(preferences, EXERCISES),
       log: [],
       variant: 0,
+      planSummary: '',
     });
     pushToast('info', 'All data cleared. Start fresh!');
-  }, [pushToast]);
+  }, [pushToast, updateState]);
 
-  // `planOutdated` is intentionally always false because preference changes
-  // regenerate immediately; kept for future backend-driven flows.
   const value = useMemo<AppContextValue>(
     () => ({
       preferences: state.preferences,
       plan: state.plan,
       log: state.log,
+      planSummary: state.planSummary,
       toasts,
+      loadingFitness,
+      generatingPlan,
       planOutdated: false,
       setGoal,
       toggleDay,
@@ -424,12 +566,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearLog,
       resetToSample,
       clearAll,
+      reloadFitnessData,
       pushToast,
       dismissToast,
     }),
     [
       state,
       toasts,
+      loadingFitness,
+      generatingPlan,
       setGoal,
       toggleDay,
       toggleEquipment,
@@ -446,6 +591,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearLog,
       resetToSample,
       clearAll,
+      reloadFitnessData,
       pushToast,
       dismissToast,
     ],

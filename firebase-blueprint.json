@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated FitPlanner user profile and one-time onboarding summary.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the owner."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "motivation": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "experienceLevel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "activityLevel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "daysPerWeek": {
+          "type": "number"
+        },
+        "sessionDuration": {
+          "type": "number"
+        },
+        "focusAreas": {
+          "type": "array",
+          "description": "Up to 8 focus areas chosen during onboarding."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "email", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "FitnessState": {
+      "title": "FitnessState",
+      "description": "User preferences, weekly workout plan, and AI plan summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "preferences": {
+          "type": "object"
+        },
+        "plan": {
+          "type": "array"
+        },
+        "variant": {
+          "type": "number"
+        },
+        "planSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "preferences", "plan", "variant", "updatedAt"]
+    },
+    "WorkoutLogEntry": {
+      "title": "WorkoutLogEntry",
+      "description": "Individual workout completion record owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 20
+        },
+        "exerciseId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "exerciseName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "reps": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "exerciseId", "exerciseName", "completed", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and onboarding attributes."
+    },
+    "/users/{userId}/fitness/{docId}": {
+      "schema": { "$ref": "#/entities/FitnessState" },
+      "description": "Owner-only fitness preferences and 7-day weekly workout plan."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLogEntry" },
+      "description": "Owner-only workout history subcollection."
+    }
+  }
+}

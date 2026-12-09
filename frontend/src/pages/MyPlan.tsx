@@ -29,6 +29,8 @@ export function MyPlan() {
     preferences,
     plan,
     log,
+    planSummary,
+    generatingPlan,
     setGoal,
     toggleDay,
     toggleEquipment,
@@ -73,10 +75,15 @@ export function MyPlan() {
       <Card>
         <SectionHeader
           title="Your preferences"
-          subtitle="Pick a goal, your available days and equipment. Your plan updates automatically."
+          subtitle="Pick a goal, your available days and equipment. Regenerate anytime with AI."
           action={
-            <Button variant="secondary" onClick={regeneratePlan} icon="🔄">
-              Regenerate plan
+            <Button
+              variant="secondary"
+              onClick={() => void regeneratePlan()}
+              disabled={generatingPlan}
+              icon="🔄"
+            >
+              {generatingPlan ? 'Generating…' : 'Regenerate plan'}
             </Button>
           }
         />
@@ -274,12 +281,15 @@ export function MyPlan() {
       <Card className="disclaimer">
         <div className="disclaimer-icon">🤖</div>
         <div>
-          <h3 className="disclaimer-title">How this plan is generated</h3>
+          <h3 className="disclaimer-title">
+            {planSummary ? 'Your AI workout strategy' : 'How this plan is generated'}
+          </h3>
+          {planSummary && <p className="disclaimer-text">{planSummary}</p>}
           <p className="disclaimer-text">
-            Your schedule is built from your goal, available days and equipment, and always keeps at
-            least one rest day where possible. These are general beginner-level suggestions, not
-            medical advice. If you have a health condition, injury, or are pregnant, talk to a
-            qualified healthcare professional before starting.
+            Your schedule is tailored by AI from your onboarding profile, fitness goal, available
+            days, and equipment while preserving rest days. These suggestions are for general
+            fitness, not medical advice—consult a qualified healthcare professional if you have a
+            health condition or injury.
           </p>
         </div>
       </Card>

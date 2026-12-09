@@ -3,10 +3,13 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { Toaster } from './Toaster';
+import { FitnessChatbot } from './FitnessChatbot';
 import { formatLong, todayISO } from '../utils/date';
+import { getInitials } from '../utils/password';
 import { GOALS, labelOf } from '../data/meta';
 
 interface NavItem {
@@ -39,7 +42,9 @@ function titleForPath(path: string): { title: string; subtitle: string } {
 
 export function Layout() {
   const location = useLocation();
-  const { preferences, resetToSample, clearAll } = useApp();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const { preferences, resetToSample, clearAll, pushToast } = useApp();
   const [navOpen, setNavOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -68,6 +73,13 @@ export function Layout() {
     };
   }, [menuOpen]);
 
+  async function handleSignOut() {
+    setMenuOpen(false);
+    await logout();
+    pushToast('info', 'You have been signed out.');
+    navigate('/login', { replace: true });
+  }
+
   return (
     <div className="app-shell">
       <header className="topnav">
@@ -87,7 +99,7 @@ export function Layout() {
           </button>
 
           <nav className={`nav${navOpen ? ' nav-open' : ''}`} aria-label="Main navigation">
-            {NAV.map((item) => (
+            {NAV.filter((item) => item.to !== '/get-started' || !user?.onboardingCompleted).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -108,12 +120,18 @@ export function Layout() {
                 aria-label="Open profile menu"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                title="Guest user"
+                title={user?.fullName || 'Account menu'}
               >
-                G
+                {getInitials(user?.fullName)}
               </button>
               {menuOpen && (
                 <div className="profile-menu" role="menu">
+                  {user && (
+                    <div className="profile-menu-head">
+                      <span className="profile-menu-name">{user.fullName}</span>
+                      <span className="profile-menu-email">{user.email}</span>
+                    </div>
+                  )}
                   <div className="profile-menu-head">
                     <span className="profile-menu-label">Current goal</span>
                     <span className="profile-menu-goal">{labelOf(GOALS, preferences.goal)}</span>
@@ -138,6 +156,14 @@ export function Layout() {
                   >
                     Clear all data
                   </button>
+                  <div className="profile-menu-divider" />
+                  <button
+                    className="profile-menu-item profile-menu-danger"
+                    role="menuitem"
+                    onClick={handleSignOut}
+                  >
+                    Sign out
+                  </button>
                 </div>
               )}
             </div>
@@ -154,6 +180,7 @@ export function Layout() {
       </main>
 
       <Toaster />
+      <FitnessChatbot />
     </div>
   );
 }

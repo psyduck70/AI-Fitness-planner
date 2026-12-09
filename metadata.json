@@ -1,0 +1,8 @@
+{
+  "name": "Personal Fitness Planner",
+  "description": "Personal Fitness Planner - build a weekly workout plan, browse exercises, log workouts and track your progress.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

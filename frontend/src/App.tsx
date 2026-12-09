@@ -1,28 +1,49 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import { AppProvider } from './context/AppContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
+import { GuestOnlyRoute, ProtectedRoute } from './components/RouteGuards';
 import { MyPlan } from './pages/MyPlan';
 import { ExerciseLibrary } from './pages/ExerciseLibrary';
 import { WorkoutLog } from './pages/WorkoutLog';
 import { Progress } from './pages/Progress';
 import { Onboarding } from './pages/Onboarding';
+import { Login } from './pages/Login';
+import { SignUp } from './pages/SignUp';
+import { ForgotPassword } from './pages/ForgotPassword';
+import { ResetPassword } from './pages/ResetPassword';
 
-// Route table: every page shares the same Layout (nav + top bar).
+// Route table: guest-only authentication pages + session-protected dashboard pages.
 export default function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<MyPlan />} />
-            <Route path="/library" element={<ExerciseLibrary />} />
-            <Route path="/log" element={<WorkoutLog />} />
-            <Route path="/progress" element={<Progress />} />
-            <Route path="/get-started" element={<Onboarding />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </AppProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<GuestOnlyRoute />}>
+                <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<SignUp />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+              </Route>
+
+              <Route element={<ProtectedRoute />}>
+                <Route element={<Layout />}>
+                  <Route index element={<MyPlan />} />
+                  <Route path="/library" element={<ExerciseLibrary />} />
+                  <Route path="/log" element={<WorkoutLog />} />
+                  <Route path="/progress" element={<Progress />} />
+                  <Route path="/get-started" element={<Onboarding />} />
+                </Route>
+              </Route>
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AppProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

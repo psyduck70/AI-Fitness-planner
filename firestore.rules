@@ -1,0 +1,235 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidFocusAreas(areas) {
+      return areas is list
+        && areas.size() > 0
+        && areas.size() <= 8
+        && areas[0] is string
+        && areas.hasOnly(['abs', 'arms', 'back', 'chest', 'glutes', 'legs', 'shoulder', 'full_body']);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'onboardingCompleted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'onboardingCompleted',
+          'motivation',
+          'experienceLevel',
+          'activityLevel',
+          'daysPerWeek',
+          'sessionDuration',
+          'focusAreas',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 60
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && data.onboardingCompleted is bool
+        && (!('motivation' in data) || (data.motivation is string && data.motivation.size() <= 40))
+        && (!('experienceLevel' in data) || (data.experienceLevel is string && data.experienceLevel.size() <= 40))
+        && (!('activityLevel' in data) || (data.activityLevel is string && data.activityLevel.size() <= 40))
+        && (!('daysPerWeek' in data) || (data.daysPerWeek is number && data.daysPerWeek >= 1 && data.daysPerWeek <= 7))
+        && (!('sessionDuration' in data) || (data.sessionDuration is number && data.sessionDuration >= 5 && data.sessionDuration <= 300))
+        && (!('focusAreas' in data) || isValidFocusAreas(data.focusAreas))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(prefs) {
+      return prefs is map
+        && prefs.keys().hasAll(['goal', 'days', 'equipment', 'minutesPerSession'])
+        && prefs.keys().hasOnly(['goal', 'days', 'equipment', 'minutesPerSession'])
+        && prefs.goal is string
+        && prefs.goal in ['weight-loss', 'muscle-building', 'general-fitness', 'flexibility', 'endurance']
+        && prefs.days is list
+        && prefs.days.size() <= 7
+        && (prefs.days.size() == 0 || (prefs.days[0] is string && prefs.days.hasOnly(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])))
+        && prefs.equipment is list
+        && prefs.equipment.size() >= 1
+        && prefs.equipment.size() <= 4
+        && prefs.equipment[0] is string
+        && prefs.equipment.hasOnly(['none', 'dumbbells', 'resistance-bands', 'full-gym'])
+        && prefs.minutesPerSession is number
+        && prefs.minutesPerSession >= 5
+        && prefs.minutesPerSession <= 300;
+    }
+
+    function isValidFitnessState(data, userId) {
+      return data.keys().hasAll(['ownerId', 'preferences', 'plan', 'variant', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'preferences', 'plan', 'variant', 'planSummary', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidPreferences(data.preferences)
+        && data.plan is list
+        && data.plan.size() == 7
+        && data.plan[0] is map
+        && data.variant is number
+        && data.variant >= 0
+        && data.variant <= 1000000
+        && (!('planSummary' in data) || (data.planSummary is string && data.planSummary.size() <= 1000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'date', 'exerciseId', 'exerciseName', 'completed', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId',
+          'date',
+          'exerciseId',
+          'exerciseName',
+          'reps',
+          'durationSeconds',
+          'completed',
+          'notes',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.date is string
+        && data.date.size() <= 20
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.exerciseId is string
+        && data.exerciseId.size() > 0
+        && data.exerciseId.size() <= 64
+        && data.exerciseName is string
+        && data.exerciseName.size() > 0
+        && data.exerciseName.size() <= 100
+        && (!('reps' in data) || (data.reps is number && data.reps >= 0 && data.reps <= 1000))
+        && (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400))
+        && data.completed is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName',
+          'onboardingCompleted',
+          'motivation',
+          'experienceLevel',
+          'activityLevel',
+          'daysPerWeek',
+          'sessionDuration',
+          'focusAreas',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      match /fitness/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isVerifiedOwner(userId);
+        allow list: if false;
+
+        allow create: if isValidId(userId)
+          && docId == 'state'
+          && isVerifiedOwner(userId)
+          && isValidFitnessState(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && docId == 'state'
+          && isVerifiedOwner(userId)
+          && isValidFitnessState(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'preferences',
+            'plan',
+            'variant',
+            'planSummary',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && docId == 'state' && isVerifiedOwner(userId);
+      }
+
+      match /workoutLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(logId)
+          && isVerifiedOwner(userId)
+          && isValidWorkoutLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date',
+            'exerciseId',
+            'exerciseName',
+            'reps',
+            'durationSeconds',
+            'completed',
+            'notes'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

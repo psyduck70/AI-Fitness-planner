@@ -189,3 +189,62 @@ export interface UserRecord extends OnboardingSubmission {
   userId: string;
   createdAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Authentication & per-user fitness data types.
+// ---------------------------------------------------------------------------
+
+/** Sanitized authenticated user profile returned by `/api/auth/*`. */
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  createdAt: string;
+  updatedAt: string;
+  onboardingCompleted: boolean;
+}
+
+export interface SignupPayload {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  acceptedTerms: boolean;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+}
+
+export interface ResetPasswordPayload {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface FitnessStatePayload {
+  preferences: Preferences;
+  plan: PlanDay[];
+  log: LogEntry[];
+  variant: number;
+  planSummary?: string;
+  onboardingProfile?: UserRecord | null;
+}
+
+export type ChatRole = 'user' | 'assistant';
+
+export interface ChatMessage {
+  id: string;
+  role: ChatRole;
+  text: string;
+  createdAt: string;
+}
+
+export interface ChatResponsePayload {
+  reply: string;
+  toolsUsed: string[];
+  planUpdated: boolean;
+}
+

@@ -7,10 +7,11 @@
 // ---------------------------------------------------------------------------
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { Field, Select, TextInput } from '../components/ui';
 import { MuscleSelector } from '../components/MuscleSelector';
 import { useApp } from '../context/AppContext';
+import { useOptionalAuth } from '../context/AuthContext';
 import { createUser } from '../api/client';
 import {
   ACTIVITY_LEVELS,
@@ -105,10 +106,11 @@ function OptionCards({
 
 export function Onboarding() {
   const navigate = useNavigate();
-  const { pushToast } = useApp();
+  const auth = useOptionalAuth();
+  const { pushToast, reloadFitnessData } = useApp();
 
   const [stepIndex, setStepIndex] = useState(0);
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState(() => auth?.user?.fullName || '');
   const [motivation, setMotivation] = useState<Motivation | null>(null);
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel | null>(null);
   const [activityLevel, setActivityLevel] = useState<ActivityLevel | null>(null);
@@ -119,6 +121,10 @@ export function Onboarding() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [savedUser, setSavedUser] = useState<UserRecord | null>(null);
+
+  if (auth?.user?.onboardingCompleted && !savedUser) {
+    return <Navigate to="/" replace />;
+  }
 
   const step = STEPS[stepIndex];
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -156,20 +162,6 @@ export function Onboarding() {
     setStepIndex((i) => Math.max(i - 1, 0));
   }
 
-  function restart() {
-    setSavedUser(null);
-    setStepIndex(0);
-    setFullName('');
-    setMotivation(null);
-    setExperienceLevel(null);
-    setActivityLevel(null);
-    setFocusAreas([]);
-    setDaysPerWeek(4);
-    setHours(1);
-    setMinutes(20);
-    setError('');
-  }
-
   async function submit() {
     if (!motivation || !experienceLevel || !activityLevel) {
       setError('Please answer every question before continuing.');
@@ -188,9 +180,13 @@ export function Onboarding() {
     setSubmitting(true);
     setError('');
     try {
-      const { user } = await createUser(payload);
-      setSavedUser(user);
-      pushToast('success', `Profile saved — your unique ID is ${user.userId}.`);
+      const response = await createUser(payload);
+      if (!response?.user) {
+        throw new Error('Could not save your profile. Please try again.');
+      }
+      setSavedUser(response.user);
+      await Promise.all([auth?.refreshUser(), reloadFitnessData()]);
+      pushToast('success', 'Your personalized AI workout plan is ready.');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Could not save your details.';
       setError(message);
@@ -222,7 +218,8 @@ export function Onboarding() {
             You&apos;re all set, {savedUser.fullName.split(' ')[0]}!
           </h2>
           <p className="onb-subtitle">
-            Your answers were stored and a unique user ID was generated for you.
+            Your profile was saved and your personalized AI workout plan has been generated for your
+            account.
           </p>
 
           <div className="onb-id-card">
@@ -267,9 +264,6 @@ export function Onboarding() {
           <div className="onb-actions">
             <button className="onb-btn onb-btn-primary" onClick={() => navigate('/')}>
               Go to my plan
-            </button>
-            <button className="onb-btn onb-btn-ghost" onClick={restart}>
-              Add another user
             </button>
           </div>
         </div>
@@ -407,7 +401,7 @@ export function Onboarding() {
             onClick={submit}
             disabled={!canContinue || submitting}
           >
-            {submitting ? 'Saving…' : 'Finish & generate my ID'}
+            {submitting ? 'Generating AI plan…' : 'Finish & generate AI plan'}
           </button>
         ) : (
           <button className="onb-btn onb-btn-primary" onClick={goNext} disabled={!canContinue}>
