@@ -12,7 +12,18 @@ import { summarize } from '../logic/stats';
 import { formatDuration, formatShort, todayISO } from '../utils/date';
 import { uid } from '../utils/id';
 import {
-  Badge,
+  ActivityIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ClockIcon,
+  EditIcon,
+  PlusIcon,
+  RefreshIcon,
+  SearchIcon,
+  TrashIcon,
+} from '../components/Icons';
+import {
   Button,
   Card,
   EmptyState,
@@ -142,7 +153,7 @@ function LogFormModal({
         </>
       }
     >
-      {error && <div className="form-error">⚠️ {error}</div>}
+      {error && <div className="form-error">{error}</div>}
 
       <div className="form-grid">
         <Field label="Workout date">
@@ -207,12 +218,12 @@ export function WorkoutLog() {
 
   const summary = useMemo(() => summarize(log), [log]);
 
-  // Filter + group records by date (newest first) for chronological display.
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = log
       .filter((e) => {
-        const matchQuery = q === '' || e.exerciseName.toLowerCase().includes(q) || e.notes.toLowerCase().includes(q);
+        const matchQuery =
+          q === '' || e.exerciseName.toLowerCase().includes(q) || e.notes.toLowerCase().includes(q);
         const matchStatus =
           statusFilter === 'all' ||
           (statusFilter === 'completed' && e.completed) ||
@@ -244,23 +255,41 @@ export function WorkoutLog() {
     <div className="page">
       {/* ------------------------------- Summary ------------------------------- */}
       <div className="stat-grid">
-        <Stat label="Total records" value={summary.totalEntries} hint="All time" icon="📝" tone="blue" />
+        <Stat
+          label="Total records"
+          value={summary.totalEntries}
+          hint="All time"
+          icon={<CalendarIcon size={18} />}
+          tone="blue"
+        />
         <Stat
           label="Completed workouts"
           value={summary.completedEntries}
           hint={`${summary.completionRate}% of records`}
-          icon="✅"
+          icon={<CheckCircleIcon size={18} />}
           tone="green"
         />
-        <Stat label="Total time" value={formatDuration(summary.totalSeconds)} hint="Completed only" icon="⏱️" tone="violet" />
-        <Stat label="Total reps" value={summary.totalReps} hint="Completed only" icon="🔁" tone="amber" />
+        <Stat
+          label="Total time"
+          value={formatDuration(summary.totalSeconds)}
+          hint="Completed only"
+          icon={<ClockIcon size={18} />}
+          tone="violet"
+        />
+        <Stat
+          label="Total reps"
+          value={summary.totalReps}
+          hint="Completed only"
+          icon={<RefreshIcon size={18} />}
+          tone="amber"
+        />
       </div>
 
       {/* -------------------------------- Toolbar ------------------------------ */}
       <Card>
         <SectionHeader
           title="Workout history"
-          subtitle="Newest first. Edit or delete any record at any time."
+          subtitle="Newest first. Edit or remove any entry anytime."
           action={
             <div className="toolbar-actions">
               {log.length > 0 && (
@@ -268,7 +297,7 @@ export function WorkoutLog() {
                   Clear history
                 </Button>
               )}
-              <Button variant="primary" onClick={openCreate} icon="＋">
+              <Button variant="primary" onClick={openCreate} icon={<PlusIcon size={15} />}>
                 Record workout
               </Button>
             </div>
@@ -276,12 +305,17 @@ export function WorkoutLog() {
         />
 
         <div className="log-toolbar">
-          <input
-            className="input"
-            placeholder="Search by exercise or notes…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="search-wrap">
+            <span className="search-icon" aria-hidden="true">
+              <SearchIcon size={15} />
+            </span>
+            <input
+              className="input search-input"
+              placeholder="Search by exercise or notes…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
           <Select
             value={statusFilter}
             onChange={(v) => setStatusFilter(v as typeof statusFilter)}
@@ -297,18 +331,18 @@ export function WorkoutLog() {
       {/* --------------------------------- List -------------------------------- */}
       {log.length === 0 ? (
         <EmptyState
-          icon="✍️"
+          icon={<ActivityIcon size={26} />}
           title="No workouts logged yet"
           message="Record your first workout to start tracking your progress. Your history will appear here."
           action={
-            <Button variant="primary" onClick={openCreate} icon="＋">
+            <Button variant="primary" onClick={openCreate} icon={<PlusIcon size={15} />}>
               Record your first workout
             </Button>
           }
         />
       ) : grouped.length === 0 ? (
         <EmptyState
-          icon="🔎"
+          icon={<SearchIcon size={26} />}
           title="No matching records"
           message="No workout records match your current search or status filter."
           action={
@@ -338,15 +372,21 @@ export function WorkoutLog() {
                 {entries.map((entry) => {
                   const known = EXERCISE_MAP[entry.exerciseId];
                   return (
-                    <div key={entry.id} className={`log-row${entry.completed ? '' : ' log-row-incomplete'}`}>
-                      <div className="log-status-dot" title={entry.completed ? 'Completed' : 'Not completed'}>
-                        {entry.completed ? '✓' : '–'}
+                    <div
+                      key={entry.id}
+                      className={`log-row${entry.completed ? '' : ' log-row-incomplete'}`}
+                    >
+                      <div
+                        className="log-status-dot"
+                        title={entry.completed ? 'Completed' : 'Not completed'}
+                      >
+                        {entry.completed ? <CheckIcon size={13} /> : '–'}
                       </div>
                       <div className="log-main">
                         <div className="log-name">
-                          {entry.exerciseName}
-                          {known && <Badge tone="blue">{known.category}</Badge>}
-                          {!entry.completed && <Badge tone="amber">Partial</Badge>}
+                          <span>{entry.exerciseName}</span>
+                          {known && <span className="log-inline-tag">· {known.category}</span>}
+                          {!entry.completed && <span className="log-inline-tag warn">· Partial</span>}
                         </div>
                         <div className="log-meta">
                           {entry.reps > 0 && <span>{entry.reps} reps</span>}
@@ -355,11 +395,21 @@ export function WorkoutLog() {
                         </div>
                       </div>
                       <div className="log-actions">
-                        <button className="icon-btn" title="Edit" onClick={() => openEdit(entry)}>
-                          ✏️
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Edit"
+                          onClick={() => openEdit(entry)}
+                        >
+                          <EditIcon size={14} />
                         </button>
-                        <button className="icon-btn" title="Delete" onClick={() => deleteLog(entry.id)}>
-                          🗑️
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Delete"
+                          onClick={() => deleteLog(entry.id)}
+                        >
+                          <TrashIcon size={14} />
                         </button>
                       </div>
                     </div>

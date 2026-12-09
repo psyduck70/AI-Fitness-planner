@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, type ChangeEvent, type ReactNode } from 'react';
+import { CloseIcon } from './Icons';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type ButtonSize = 'sm' | 'md';
@@ -83,7 +84,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
-/** A selectable pill (used for goals, days, equipment, filters). */
+/** Selectable interactive filter/option control. */
 export function Chip({
   children,
   active,
@@ -112,21 +113,23 @@ export function Chip({
 }
 
 export function EmptyState({
-  icon = '📋',
+  icon,
   title,
   message,
   action,
 }: {
-  icon?: string;
+  icon?: ReactNode;
   title: string;
   message: string;
   action?: ReactNode;
 }) {
   return (
     <div className="empty-state">
-      <div className="empty-icon" aria-hidden>
-        {icon}
-      </div>
+      {icon && (
+        <div className="empty-icon" aria-hidden>
+          {icon}
+        </div>
+      )}
       <h3 className="empty-title">{title}</h3>
       <p className="empty-message">{message}</p>
       {action && <div className="empty-action">{action}</div>}
@@ -144,7 +147,7 @@ export function Stat({
   label: string;
   value: ReactNode;
   hint?: string;
-  icon?: string;
+  icon?: ReactNode;
   tone?: 'default' | 'green' | 'blue' | 'violet' | 'amber';
 }) {
   return (
@@ -261,7 +264,7 @@ export function ProgressBar({
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
   return (
     <div className="progress">
-      <div className={`progress-track`}>
+      <div className="progress-track">
         <div className={`progress-fill progress-${tone}`} style={{ width: `${clamped}%` }} />
       </div>
       {showLabel && <span className="progress-label">{clamped}%</span>}
@@ -273,7 +276,7 @@ export function ProgressBar({
 export function ProgressRing({
   value,
   size = 132,
-  stroke = 12,
+  stroke = 11,
   label,
   sublabel,
 }: {
@@ -348,8 +351,8 @@ export function Modal({
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <div className="modal-header">
           <h3 className="modal-title">{title}</h3>
-          <button className="modal-close" onClick={onClose} aria-label="Close">
-            ✕
+          <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+            <CloseIcon size={16} />
           </button>
         </div>
         <div className="modal-body">{children}</div>

@@ -3,12 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import { useApp } from '../context/AppContext';
-
-const ICONS: Record<string, string> = {
-  success: '✅',
-  error: '⚠️',
-  info: 'ℹ️',
-};
+import { AlertIcon, CheckCircleIcon, CloseIcon, InfoIcon } from './Icons';
 
 export function Toaster() {
   const { toasts, dismissToast } = useApp();
@@ -19,9 +14,19 @@ export function Toaster() {
     <div className="toaster" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`toast toast-${t.type}`} onClick={() => dismissToast(t.id)}>
-          <span className="toast-icon">{ICONS[t.type]}</span>
+          <span className="toast-icon" aria-hidden="true">
+            {t.type === 'success' ? (
+              <CheckCircleIcon size={16} />
+            ) : t.type === 'error' ? (
+              <AlertIcon size={16} />
+            ) : (
+              <InfoIcon size={16} />
+            )}
+          </span>
           <span className="toast-text">{t.message}</span>
-          <span className="toast-close">✕</span>
+          <span className="toast-close" aria-hidden="true">
+            <CloseIcon size={14} />
+          </span>
         </div>
       ))}
     </div>

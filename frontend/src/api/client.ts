@@ -7,6 +7,8 @@ import type {
   AuthUser,
   ChatResponsePayload,
   ChatRole,
+  ExerciseFinderRequest,
+  ExerciseFinderResponse,
   FitnessStatePayload,
   LoginPayload,
   OnboardingSubmission,
@@ -258,3 +260,11 @@ export function sendChatMessage(
     body: JSON.stringify({ message, history }),
   });
 }
+
+export function findExercisesWithAI(payload: ExerciseFinderRequest) {
+  return request<ExerciseFinderResponse>('/exercises/find', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+

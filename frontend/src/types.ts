@@ -248,3 +248,24 @@ export interface ChatResponsePayload {
   planUpdated: boolean;
 }
 
+export interface ExerciseFinderRequest {
+  query: string;
+  muscleGroup?: MuscleGroup | 'All';
+  equipment?: Equipment | 'All';
+  difficulty?: Difficulty | 'All';
+  category?: Category | 'All';
+}
+
+export interface ExerciseRecommendation {
+  exerciseId: string;
+  matchReason: string;
+  suggestedSetsReps: string;
+  coachTip: string;
+}
+
+export interface ExerciseFinderResponse {
+  summary: string;
+  mode: 'ai' | 'smart-match';
+  recommendations: ExerciseRecommendation[];
+}
+

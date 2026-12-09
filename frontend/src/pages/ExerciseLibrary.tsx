@@ -1,23 +1,21 @@
 // ---------------------------------------------------------------------------
 // Page 2 — Exercise Library
-// Browse, search and filter exercises; add any of them to a chosen plan day.
+// Browse, search and filter exercises with studio cards, anatomy maps,
+// and add-to-plan actions.
 // ---------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import type { Category, DayOfWeek, Difficulty, Equipment, Exercise } from '../types';
 import { EXERCISES } from '../data/exercises';
-import {
-  CATEGORIES,
-  CATEGORY_ICON,
-  DAYS,
-  DIFFICULTIES,
-  EQUIPMENT,
-  labelOf,
-} from '../data/meta';
+import { MUSCLE_LABELS } from '../data/anatomy';
+import { getExerciseMedia } from '../data/exerciseMedia';
+import { CATEGORIES, DAYS, DIFFICULTIES, EQUIPMENT, labelOf } from '../data/meta';
 import { ExerciseCard } from '../components/ExerciseCard';
 import { ExerciseMuscleMap } from '../components/ExerciseMuscleMap';
-import { Badge, Button, Chip, EmptyState, Field, Modal, Select } from '../components/ui';
+import { CategoryIcon, CompassIcon, SearchIcon } from '../components/Icons';
+import { Button, Chip, EmptyState, Field, Modal, Select } from '../components/ui';
 
 const ALL = 'All' as const;
 
@@ -36,11 +34,16 @@ export function ExerciseLibrary() {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     return EXERCISES.filter((ex) => {
+      const musclesText = [...(ex.primaryMuscles ?? []), ...(ex.secondaryMuscles ?? [])]
+        .map((m) => MUSCLE_LABELS[m] || m)
+        .join(' ')
+        .toLowerCase();
       const matchQuery =
         q === '' ||
         ex.name.toLowerCase().includes(q) ||
         ex.instructions.toLowerCase().includes(q) ||
-        ex.category.toLowerCase().includes(q);
+        ex.category.toLowerCase().includes(q) ||
+        musclesText.includes(q);
       const matchCategory = category === ALL || ex.category === category;
       const matchDifficulty = difficulty === ALL || ex.difficulty === difficulty;
       const matchEquipment = equipment === ALL || ex.equipment === equipment;
@@ -67,10 +70,12 @@ export function ExerciseLibrary() {
       <div className="filters-card">
         <div className="filters-top">
           <div className="search-wrap">
-            <span className="search-icon">🔍</span>
+            <span className="search-icon" aria-hidden="true">
+              <SearchIcon size={16} />
+            </span>
             <input
               className="input search-input"
-              placeholder="Search by name, muscle group or keyword…"
+              placeholder="Search by exercise, muscle group, or keyword…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -100,7 +105,12 @@ export function ExerciseLibrary() {
             All categories
           </Chip>
           {CATEGORIES.map((c) => (
-            <Chip key={c} icon={CATEGORY_ICON[c]} active={category === c} onClick={() => setCategory(c)}>
+            <Chip
+              key={c}
+              icon={<CategoryIcon category={c} size={14} />}
+              active={category === c}
+              onClick={() => setCategory(c)}
+            >
               {c}
             </Chip>
           ))}
@@ -110,18 +120,26 @@ export function ExerciseLibrary() {
           <span className="muted small">
             Showing <strong>{results.length}</strong> of {EXERCISES.length} exercises
           </span>
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            Reset filters
-          </Button>
+          <div className="filters-footer-actions">
+            <Link to="/finder" className="btn btn-secondary btn-sm">
+              <span className="btn-icon">
+                <CompassIcon size={14} />
+              </span>
+              <span>Try AI Exercise Finder</span>
+            </Link>
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              Reset filters
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* ------------------------------- Results ------------------------------- */}
       {results.length === 0 ? (
         <EmptyState
-          icon="🔎"
+          icon={<SearchIcon size={26} />}
           title="No exercises found"
-          message="Try a different search term or clear the filters to see the full library."
+          message="Try a different search term or clear the filters to browse the full studio library."
           action={
             <Button variant="primary" onClick={resetFilters}>
               Reset filters
@@ -187,10 +205,20 @@ export function ExerciseLibrary() {
       >
         {details && (
           <div className="details">
-            <div className="details-badges">
-              <Badge tone="blue">{details.category}</Badge>
-              <Badge tone="neutral">{details.difficulty}</Badge>
-              <Badge tone="violet">{labelOf(EQUIPMENT, details.equipment)}</Badge>
+            <div className="details-hero">
+              <img
+                src={getExerciseMedia(details).src}
+                alt={getExerciseMedia(details).alt}
+                className="details-hero-img"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+            <div className="details-meta-line">
+              <span>{details.category}</span>
+              <span aria-hidden="true">·</span>
+              <span>{details.difficulty}</span>
+              <span aria-hidden="true">·</span>
+              <span>{labelOf(EQUIPMENT, details.equipment)}</span>
             </div>
             <p className="details-text">{details.instructions}</p>
             <div className="details-facts">
@@ -214,7 +242,17 @@ export function ExerciseLibrary() {
 
             {(details.primaryMuscles?.length ?? 0) > 0 && (
               <div className="details-muscles">
-                <span className="fact-key">Muscles worked</span>
+                <div className="details-muscles-head">
+                  <span className="fact-key">Muscles worked</span>
+                  <div className="anatomy-legend">
+                    <span className="legend-item">
+                      <span className="legend-swatch legend-primary" /> Primary
+                    </span>
+                    <span className="legend-item">
+                      <span className="legend-swatch legend-secondary" /> Secondary
+                    </span>
+                  </div>
+                </div>
                 <ExerciseMuscleMap
                   primaryMuscles={details.primaryMuscles ?? []}
                   secondaryMuscles={details.secondaryMuscles}

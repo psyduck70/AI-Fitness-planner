@@ -282,3 +282,28 @@ export function validateChatMessageInput(body = {}) {
     },
   };
 }
+
+export function validateExerciseFinderInput(body = {}) {
+  const query = sanitizeText(body?.query || '', 300);
+  const muscleGroup = sanitizeText(body?.muscleGroup || 'All', 40) || 'All';
+  const equipment = sanitizeText(body?.equipment || 'All', 40) || 'All';
+  const difficulty = sanitizeText(body?.difficulty || 'All', 40) || 'All';
+  const category = sanitizeText(body?.category || 'All', 40) || 'All';
+
+  const validGroups = new Set(['All', ...FOCUS_GROUPS]);
+  const validEquip = new Set(['All', ...EQUIPMENT]);
+  const validDiff = new Set(['All', ...EXPERIENCE_LEVELS]);
+  const validCats = new Set(['All', 'Cardio', 'Strength', 'Flexibility', 'Core']);
+
+  return {
+    errors: [],
+    clean: {
+      query,
+      muscleGroup: validGroups.has(muscleGroup) ? muscleGroup : 'All',
+      equipment: validEquip.has(equipment) ? equipment : 'All',
+      difficulty: validDiff.has(difficulty) ? difficulty : 'All',
+      category: validCats.has(category) ? category : 'All',
+    },
+  };
+}
+

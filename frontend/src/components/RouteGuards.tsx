@@ -5,13 +5,16 @@
 
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { BrandMark } from './Icons';
 
 function AuthLoadingScreen() {
   return (
     <div className="auth-loading-screen" role="status" aria-live="polite">
       <div className="auth-loading-card">
-        <span className="brand-logo">FP</span>
-        <p className="auth-loading-text">Restoring your FitPlanner workspace…</p>
+        <span className="brand-logo">
+          <BrandMark size={19} />
+        </span>
+        <p className="auth-loading-text">Restoring your FitPlanner studio…</p>
       </div>
     </div>
   );

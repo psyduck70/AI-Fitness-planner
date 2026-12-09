@@ -1,11 +1,12 @@
 // ---------------------------------------------------------------------------
-// Split-screen authentication layout matching FitPlanner's dark navy and
-// electric blue visual system.
+// Split-screen authentication layout styled in FitPlanner's warm ivory and
+// forest green wellness studio aesthetic.
 // ---------------------------------------------------------------------------
 
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import fitnessHeroImg from '../assets/images/fitness_auth_hero.jpg';
+import wellnessHeroImg from '../assets/images/wellness_auth_hero.jpg';
+import { BrandMark, CheckIcon } from './Icons';
 import { Modal } from './ui';
 
 interface AuthLayoutProps {
@@ -22,11 +23,11 @@ const BENEFITS = [
   },
   {
     title: 'Interactive Muscle Targeting',
-    description: 'Explore 20+ guided exercises with front and back anatomical muscle maps.',
+    description: 'Explore 25+ guided exercises with front and back anatomical muscle maps.',
   },
   {
-    title: 'Personal Progress Tracking',
-    description: 'Log every workout session and review consistency charts over time.',
+    title: 'AI Coaching & Progress Tracking',
+    description: 'Discover matched movements, log sessions, and review weekly consistency.',
   },
 ];
 
@@ -40,7 +41,9 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
         <div className="auth-left-inner">
           <div className="auth-topbar">
             <Link to="/login" className="brand" aria-label="FitPlanner">
-              <span className="brand-logo">FP</span>
+              <span className="brand-logo">
+                <BrandMark size={19} />
+              </span>
               <span className="brand-name">FitPlanner</span>
             </Link>
           </div>
@@ -79,40 +82,35 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
         </div>
       </div>
 
-      <aside className="auth-right" aria-label="FitPlanner overview">
+      <aside className="auth-right" aria-label="FitPlanner studio overview">
         <div className="auth-hero-frame">
           {!imgFailed ? (
             <img
-              src={fitnessHeroImg}
-              alt="Dark athletic strength training studio with dumbbells and kettlebells under blue lighting"
+              src={wellnessHeroImg}
+              alt="Sunlit wellness and fitness studio with warm oak flooring, olive tree, cork mat, and matte forest green kettlebells"
               className="auth-hero-img"
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
             />
           ) : (
             <div className="auth-hero-fallback" aria-hidden="true">
-              <svg viewBox="0 0 120 120" className="auth-fallback-svg">
-                <rect x="18" y="48" width="12" height="24" rx="4" fill="currentColor" opacity="0.55" />
-                <rect x="32" y="40" width="10" height="40" rx="4" fill="currentColor" />
-                <rect x="42" y="56" width="36" height="8" rx="3" fill="currentColor" opacity="0.85" />
-                <rect x="78" y="40" width="10" height="40" rx="4" fill="currentColor" />
-                <rect x="90" y="48" width="12" height="24" rx="4" fill="currentColor" opacity="0.55" />
-              </svg>
+              <BrandMark size={64} />
             </div>
           )}
           <div className="auth-hero-scrim" />
 
           <div className="auth-hero-content">
-            <h2 className="auth-hero-heading">Your Fitness Journey Starts Here.</h2>
+            <span className="auth-hero-kicker">FitPlanner Wellness Studio</span>
+            <h2 className="auth-hero-heading">Move with clarity every week.</h2>
             <p className="auth-hero-sub">
-              Plan smarter. Train better. Track your progress.
+              Plan smarter. Train intentionally. Track lasting consistency.
             </p>
 
             <ul className="auth-benefits">
               {BENEFITS.map((item) => (
                 <li key={item.title} className="auth-benefit-item">
                   <span className="auth-benefit-check" aria-hidden="true">
-                    ✓
+                    <CheckIcon size={14} />
                   </span>
                   <div>
                     <div className="auth-benefit-title">{item.title}</div>

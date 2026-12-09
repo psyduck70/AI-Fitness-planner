@@ -55,9 +55,11 @@ import {
   generatePersonalizedPlanWithAI,
 } from './services/aiPlanner.js';
 import { runFitnessChatbotTurn } from './services/chatbotService.js';
+import { findExercisesWithAI } from './services/exerciseFinder.js';
 import {
   normalizeEmail,
   validateChatMessageInput,
+  validateExerciseFinderInput,
   validateFitnessPayload,
   validateLoginInput,
   validateOnboardingSubmission,
@@ -536,6 +538,21 @@ app.post(
   }),
 );
 
+app.post(
+  '/api/exercises/find',
+  requireAuth,
+  requireCsrf(),
+  chatLimiter,
+  asyncHandler(async (req, res) => {
+    const { clean } = validateExerciseFinderInput(req.body);
+    const result = await findExercisesWithAI({
+      userId: req.user.id,
+      ...clean,
+    });
+    return res.json(result);
+  }),
+);
+
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'NotFound', message: 'Route not found.' });
 });
@@ -561,7 +578,7 @@ app.get('*', (_req, res) => {
     return res
       .status(503)
       .type('html')
-      .send('<!doctype html><html><body style="background:#080f1c;color:#f8fafc;font-family:sans-serif;display:grid;place-items:center;height:100vh"><div>Building FitPlanner frontend… Refresh in a moment.</div></body></html>');
+      .send('<!doctype html><html><body style="background:#F4F3EE;color:#202820;font-family:sans-serif;display:grid;place-items:center;height:100vh"><div>Building FitPlanner studio… Refresh in a moment.</div></body></html>');
   }
   return res.sendFile(FRONTEND_INDEX);
 });

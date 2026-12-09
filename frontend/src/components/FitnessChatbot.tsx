@@ -10,6 +10,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import type { ChatMessage } from '../types';
 import { uid } from '../utils/id';
+import { ArrowRightIcon, CloseIcon, RefreshIcon, SparklesIcon } from './Icons';
 
 const WELCOME_MESSAGE =
   "Hi! I'm your personal fitness assistant. I can help you plan workouts, understand exercises, track your progress and answer fitness questions. What would you like to achieve today?";
@@ -80,9 +81,8 @@ function FormattedMessage({ text }: { text: string }) {
 
 export function FitnessChatbot() {
   const { user } = useAuth();
-  const { reloadFitnessData, pushToast } = useApp();
+  const { reloadFitnessData, pushToast, chatbotOpen, setChatbotOpen } = useApp();
 
-  const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [createWelcomeMessage()]);
   const [input, setInput] = useState('');
@@ -101,23 +101,30 @@ export function FitnessChatbot() {
       setMessages([createWelcomeMessage()]);
       setInput('');
       setError('');
-      setIsOpen(false);
+      setChatbotOpen(false);
       setIsMinimized(false);
     }
-  }, [user?.id]);
+  }, [setChatbotOpen, user?.id]);
+
+  // Ensure restoring from minimized state whenever opened externally.
+  useEffect(() => {
+    if (chatbotOpen) {
+      setIsMinimized(false);
+    }
+  }, [chatbotOpen]);
 
   // Keep latest message scrolled into view.
   useEffect(() => {
-    if (isOpen && !isMinimized) {
+    if (chatbotOpen && !isMinimized) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, sending, isOpen, isMinimized]);
+  }, [messages, sending, chatbotOpen, isMinimized]);
 
   useEffect(() => {
-    if (isOpen && !isMinimized) {
+    if (chatbotOpen && !isMinimized) {
       inputRef.current?.focus();
     }
-  }, [isOpen, isMinimized]);
+  }, [chatbotOpen, isMinimized]);
 
   async function submitMessage(rawText: string) {
     const trimmed = rawText.trim();
@@ -177,34 +184,24 @@ export function FitnessChatbot() {
 
   return (
     <div className="chatbot-root">
-      {!isOpen && (
+      {!chatbotOpen && (
         <button
           type="button"
           className="chatbot-fab"
           onClick={() => {
-            setIsOpen(true);
+            setChatbotOpen(true);
             setIsMinimized(false);
           }}
           aria-label="Open FitPlanner AI Assistant"
         >
           <span className="chatbot-fab-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 3C6.48 3 2 6.92 2 11.75c0 2.34 1.05 4.46 2.77 6.03-.24 1.48-.89 2.76-1.56 3.57-.2.24-.01.61.3.57 1.88-.24 3.63-.95 4.89-1.69 1.11.34 2.33.52 3.6.52 5.52 0 10-3.92 10-8.75S17.52 3 12 3Z"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinejoin="round"
-              />
-              <circle cx="8.5" cy="11.75" r="1.15" fill="currentColor" />
-              <circle cx="12" cy="11.75" r="1.15" fill="currentColor" />
-              <circle cx="15.5" cy="11.75" r="1.15" fill="currentColor" />
-            </svg>
+            <SparklesIcon size={18} />
           </span>
           <span className="chatbot-fab-label">AI Assistant</span>
         </button>
       )}
 
-      {isOpen && isMinimized && (
+      {chatbotOpen && isMinimized && (
         <div className="chatbot-minimized" role="region" aria-label="FitPlanner AI Assistant minimized">
           <button
             type="button"
@@ -212,7 +209,7 @@ export function FitnessChatbot() {
             onClick={() => setIsMinimized(false)}
           >
             <span className="chatbot-header-badge" aria-hidden="true">
-              AI
+              <SparklesIcon size={14} />
             </span>
             <span className="chatbot-header-title">FitPlanner AI Assistant</span>
           </button>
@@ -230,19 +227,19 @@ export function FitnessChatbot() {
               type="button"
               className="chatbot-icon-btn"
               onClick={() => {
-                setIsOpen(false);
+                setChatbotOpen(false);
                 setIsMinimized(false);
               }}
               aria-label="Close chat window"
               title="Close"
             >
-              ✕
+              <CloseIcon size={14} />
             </button>
           </div>
         </div>
       )}
 
-      {isOpen && !isMinimized && (
+      {chatbotOpen && !isMinimized && (
         <section
           className="chatbot-window"
           role="dialog"
@@ -251,11 +248,11 @@ export function FitnessChatbot() {
           <header className="chatbot-header">
             <div className="chatbot-header-info">
               <span className="chatbot-header-badge" aria-hidden="true">
-                AI
+                <SparklesIcon size={16} />
               </span>
               <div className="chatbot-header-text">
                 <h2 className="chatbot-header-title">FitPlanner AI Assistant</h2>
-                <p className="chatbot-header-sub">Personal workout &amp; progress coach</p>
+                <p className="chatbot-header-sub">Studio coach &amp; schedule assistant</p>
               </div>
             </div>
             <div className="chatbot-header-actions">
@@ -267,7 +264,7 @@ export function FitnessChatbot() {
                   aria-label="Clear chat history"
                   title="New chat"
                 >
-                  ↺
+                  <RefreshIcon size={14} />
                 </button>
               )}
               <button
@@ -282,11 +279,11 @@ export function FitnessChatbot() {
               <button
                 type="button"
                 className="chatbot-icon-btn"
-                onClick={() => setIsOpen(false)}
+                onClick={() => setChatbotOpen(false)}
                 aria-label="Close chat window"
                 title="Close"
               >
-                ✕
+                <CloseIcon size={14} />
               </button>
             </div>
           </header>
@@ -356,8 +353,10 @@ export function FitnessChatbot() {
               type="submit"
               className="chatbot-send-btn"
               disabled={sending || !input.trim()}
+              aria-label="Send message"
             >
-              Send
+              <span>Send</span>
+              <ArrowRightIcon size={14} />
             </button>
           </form>
         </section>

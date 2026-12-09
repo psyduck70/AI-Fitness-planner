@@ -6,7 +6,8 @@
 import { useMemo, useState } from 'react';
 import type { Category, DayOfWeek, Exercise } from '../types';
 import { EXERCISES } from '../data/exercises';
-import { CATEGORIES, CATEGORY_ICON, EQUIPMENT } from '../data/meta';
+import { CATEGORIES, EQUIPMENT } from '../data/meta';
+import { CategoryIcon, PlusIcon } from './Icons';
 import { Button, Chip, Modal, TextInput } from './ui';
 
 export function AddExerciseModal({
@@ -59,7 +60,12 @@ export function AddExerciseModal({
             All
           </Chip>
           {CATEGORIES.map((c) => (
-            <Chip key={c} active={category === c} onClick={() => setCategory(c)} icon={CATEGORY_ICON[c]}>
+            <Chip
+              key={c}
+              active={category === c}
+              onClick={() => setCategory(c)}
+              icon={<CategoryIcon category={c} size={14} />}
+            >
               {c}
             </Chip>
           ))}
@@ -71,7 +77,7 @@ export function AddExerciseModal({
         {results.map((ex) => (
           <div key={ex.id} className="picker-row">
             <div className={`category-icon cat-${ex.category.toLowerCase()}`}>
-              {CATEGORY_ICON[ex.category]}
+              <CategoryIcon category={ex.category} size={18} />
             </div>
             <div className="picker-row-main">
               <div className="picker-row-name">{ex.name}</div>
@@ -79,7 +85,12 @@ export function AddExerciseModal({
                 {ex.category} · {ex.recommendation} · {ex.difficulty}
               </div>
             </div>
-            <Button size="sm" variant="secondary" onClick={() => handleAdd(ex)} icon="＋">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => handleAdd(ex)}
+              icon={<PlusIcon size={14} />}
+            >
               Add
             </Button>
           </div>

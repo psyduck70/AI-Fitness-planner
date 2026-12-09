@@ -1,14 +1,21 @@
 // ---------------------------------------------------------------------------
 // Page 4 — Progress
 // Weekly & monthly activity summary, charts, consistency and streak.
-//
-// NOTE: every number below is derived from the user's own workout log. The app
-// never invents body measurements, weight loss or other fitness results.
+// Every metric is derived strictly from the user's own workout log.
 // ---------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { BarChart, ComparisonBar, type Metric } from '../components/charts';
+import {
+  ActivityIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  FlameIcon,
+  InfoIcon,
+  TargetIcon,
+} from '../components/Icons';
 import { Card, Chip, EmptyState, ProgressBar, ProgressRing, SectionHeader, Stat } from '../components/ui';
 import {
   dailySeries,
@@ -37,12 +44,48 @@ export function Progress() {
     <div className="page">
       {/* --------------------------- Key statistics ---------------------------- */}
       <div className="stat-grid">
-        <Stat label="Completed workouts" value={summary.completedEntries} hint="All time" icon="✅" tone="green" />
-        <Stat label="Total duration" value={formatDuration(summary.totalSeconds)} hint="Completed only" icon="⏱️" tone="blue" />
-        <Stat label="Weekly consistency" value={`${consistency}%`} hint="Plan days hit this week" icon="📆" tone="violet" />
-        <Stat label="Current streak" value={`${summary.streak} day${summary.streak === 1 ? '' : 's'}`} hint="Consecutive workout days" icon="🔥" tone="amber" />
-        <Stat label="Completion rate" value={`${summary.completionRate}%`} hint="Of all logged entries" icon="📊" tone="green" />
-        <Stat label="Active days" value={summary.activeDays} hint="Days with a completed workout" icon="🗓️" tone="blue" />
+        <Stat
+          label="Completed workouts"
+          value={summary.completedEntries}
+          hint="All time"
+          icon={<CheckCircleIcon size={18} />}
+          tone="green"
+        />
+        <Stat
+          label="Total duration"
+          value={formatDuration(summary.totalSeconds)}
+          hint="Completed only"
+          icon={<ClockIcon size={18} />}
+          tone="blue"
+        />
+        <Stat
+          label="Weekly consistency"
+          value={`${consistency}%`}
+          hint="Plan days hit this week"
+          icon={<TargetIcon size={18} />}
+          tone="violet"
+        />
+        <Stat
+          label="Current streak"
+          value={`${summary.streak} day${summary.streak === 1 ? '' : 's'}`}
+          hint="Consecutive workout days"
+          icon={<FlameIcon size={18} />}
+          tone="amber"
+        />
+        <Stat
+          label="Completion rate"
+          value={`${summary.completionRate}%`}
+          hint="Of all logged entries"
+          icon={<ActivityIcon size={18} />}
+          tone="green"
+        />
+        <Stat
+          label="Active days"
+          value={summary.activeDays}
+          hint="Days with a completed workout"
+          icon={<CalendarIcon size={18} />}
+          tone="blue"
+        />
       </div>
 
       {/* ------------------------- Rings + comparison -------------------------- */}
@@ -117,7 +160,7 @@ export function Progress() {
           />
         ) : (
           <EmptyState
-            icon="📈"
+            icon={<ActivityIcon size={26} />}
             title="No activity yet"
             message="Once you log workouts, your daily activity chart will appear here."
           />
@@ -130,7 +173,7 @@ export function Progress() {
           <BarChart points={weekly} metric="completed" tone="violet" unit="workouts" />
         ) : (
           <EmptyState
-            icon="🗓️"
+            icon={<CalendarIcon size={26} />}
             title="Nothing to summarise yet"
             message="Log a few workouts and your weekly totals will show up here."
           />
@@ -139,7 +182,9 @@ export function Progress() {
 
       {/* ------------------------------- Disclaimer ---------------------------- */}
       <Card className="disclaimer">
-        <div className="disclaimer-icon">📋</div>
+        <div className="disclaimer-icon">
+          <InfoIcon size={18} />
+        </div>
         <div>
           <h3 className="disclaimer-title">A note about your progress</h3>
           <p className="disclaimer-text">

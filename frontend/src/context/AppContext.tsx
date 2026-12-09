@@ -83,6 +83,10 @@ interface AppContextValue {
   // ---- toasts ----
   pushToast: (type: Toast['type'], message: string) => void;
   dismissToast: (id: string) => void;
+
+  // ---- AI assistant drawer ----
+  chatbotOpen: boolean;
+  setChatbotOpen: (open: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -106,6 +110,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loadingFitness, setLoadingFitness] = useState(false);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [chatbotOpen, setChatbotOpen] = useState(false);
 
   // Track whether current state is hydrated from the backend for authUserId,
   // and serialize persistence calls so rapid clicks never overwrite newer state.
@@ -117,6 +122,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const authUser = auth?.user ?? null;
   const firebaseReady = auth?.firebaseReady ?? false;
   const firebaseUser = auth?.firebaseUser ?? null;
+
+  const authUserRef = useRef(authUser);
+  authUserRef.current = authUser;
+  const firebaseReadyRef = useRef(firebaseReady);
+  firebaseReadyRef.current = firebaseReady;
+  const firebaseUserRef = useRef(firebaseUser);
+  firebaseUserRef.current = firebaseUser;
+  const onboardingRef = useRef<Awaited<ReturnType<typeof getFitnessData>>['onboardingProfile']>(null);
+  const lastInitialSyncKeyRef = useRef<string | null>(null);
 
   const persistToBackend = useCallback(
     (nextState: PersistedState, userId: string | null) => {
@@ -131,9 +145,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
             variant: nextState.variant,
             planSummary: nextState.planSummary,
           });
-          if (firebaseReady && firebaseUser && authUser) {
+          const activeAuthUser = authUserRef.current;
+          if (firebaseReadyRef.current && firebaseUserRef.current && activeAuthUser) {
             await syncFitnessStateToFirestore({
-              appUser: authUser,
+              appUser: activeAuthUser,
               preferences: nextState.preferences,
               plan: nextState.plan,
               log: nextState.log,
@@ -148,7 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // Keep UI responsive; transient errors can be retried on next mutation.
         });
     },
-    [authUser, firebaseReady, firebaseUser],
+    [],
   );
 
   const updateState = useCallback(
@@ -165,6 +180,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const reloadFitnessData = useCallback(async () => {
     if (!authUserId) {
       hydratedUserRef.current = null;
+      onboardingRef.current = null;
+      lastInitialSyncKeyRef.current = null;
       setState(createEmptyState());
       return;
     }
@@ -173,6 +190,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const data = await getFitnessData();
       hydratedUserRef.current = authUserId;
+      onboardingRef.current = data.onboardingProfile ?? null;
+      lastInitialSyncKeyRef.current = null;
       setState({
         preferences: data.preferences,
         plan: data.plan,
@@ -180,36 +199,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
         variant: data.variant ?? 0,
         planSummary: data.planSummary ?? '',
       });
-      if (firebaseReady && firebaseUser && authUser) {
-        void syncFitnessStateToFirestore({
-          appUser: authUser,
-          onboarding: data.onboardingProfile ?? null,
-          preferences: data.preferences,
-          plan: data.plan,
-          log: data.log,
-          variant: data.variant ?? 0,
-          planSummary: data.planSummary ?? '',
-        }).catch(() => {
-          // Non-blocking sync; structured errors logged by handleFirestoreError.
-        });
-      }
     } catch {
       hydratedUserRef.current = authUserId;
     } finally {
       setLoadingFitness(false);
     }
-  }, [authUser, authUserId, firebaseReady, firebaseUser]);
+  }, [authUserId]);
 
   useEffect(() => {
     if (!auth) return;
     if (!authUserId) {
       hydratedUserRef.current = null;
+      onboardingRef.current = null;
+      lastInitialSyncKeyRef.current = null;
       setState(createEmptyState());
       setLoadingFitness(false);
       return;
     }
     void reloadFitnessData();
   }, [auth, authUserId, reloadFitnessData]);
+
+  // Sync hydrated state to Firestore once per auth/onboarding state when Firebase Auth is ready.
+  useEffect(() => {
+    if (!authUser || !firebaseReady || !firebaseUser) return;
+    if (hydratedUserRef.current !== authUser.id || loadingFitness) return;
+
+    const syncKey = `${authUser.id}:${firebaseUser.uid}:${authUser.onboardingCompleted}`;
+    if (lastInitialSyncKeyRef.current === syncKey) return;
+    lastInitialSyncKeyRef.current = syncKey;
+
+    const snapshot = stateRef.current;
+    void syncFitnessStateToFirestore({
+      appUser: authUser,
+      onboarding: onboardingRef.current,
+      preferences: snapshot.preferences,
+      plan: snapshot.plan,
+      log: snapshot.log,
+      variant: snapshot.variant,
+      planSummary: snapshot.planSummary,
+    }).catch(() => {
+      // Non-blocking sync; structured errors logged by handleFirestoreError.
+    });
+  }, [authUser, firebaseReady, firebaseUser, loadingFitness]);
 
   // ------------------------------ toasts --------------------------------
   const pushToast = useCallback((type: Toast['type'], message: string) => {
@@ -569,6 +600,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reloadFitnessData,
       pushToast,
       dismissToast,
+      chatbotOpen,
+      setChatbotOpen,
     }),
     [
       state,
@@ -594,6 +627,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reloadFitnessData,
       pushToast,
       dismissToast,
+      chatbotOpen,
     ],
   );
 

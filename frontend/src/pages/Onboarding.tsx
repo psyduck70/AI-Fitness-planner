@@ -1,25 +1,35 @@
 // ---------------------------------------------------------------------------
-// Onboarding / "Get Started" questionnaire.
+// Onboarding / "Get Started" questionnaire & saved studio profile view.
 //
-// A step-by-step wizard (styled after the reference designs) that collects a
-// few fitness questions, then posts them to the backend. The backend stores the
-// answers as a row in an Excel workbook and returns a unique user ID.
+// Collects fitness profile answers on first visit and generates a personalized
+// AI weekly schedule. When revisited by an already-onboarded user from the
+// navigation bar, displays their saved profile and quick actions.
 // ---------------------------------------------------------------------------
 
-import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { Field, Select, TextInput } from '../components/ui';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { createUser, listUsers } from '../api/client';
+import {
+  ActivityIcon,
+  BrandMark,
+  CheckCircleIcon,
+  DumbbellIcon,
+  FlameIcon,
+  RefreshIcon,
+  SparklesIcon,
+  TargetIcon,
+} from '../components/Icons';
 import { MuscleSelector } from '../components/MuscleSelector';
+import { Button, Field, Select, TextInput } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { useOptionalAuth } from '../context/AuthContext';
-import { createUser } from '../api/client';
+import { GROUP_LABELS, MUSCLE_GROUP_VALUES } from '../data/anatomy';
 import {
   ACTIVITY_LEVELS,
   EXPERIENCE_LEVELS,
   MOTIVATIONS,
   type QuestionOption,
 } from '../data/onboarding';
-import { GROUP_LABELS, MUSCLE_GROUP_VALUES } from '../data/anatomy';
 import type {
   ActivityLevel,
   ExperienceLevel,
@@ -37,12 +47,11 @@ interface Step {
   subtitle: string;
 }
 
-// The questionnaire steps, in order.
 const STEPS: Step[] = [
   { id: 'name', title: 'What should we call you?', subtitle: 'We use your name to personalise your plan' },
   { id: 'motivation', title: 'Choose your motivation', subtitle: 'This shapes the workouts we recommend' },
   { id: 'experience', title: 'What is your experience level?', subtitle: 'Select your experience level' },
-  { id: 'activity', title: 'How active are you currently?', subtitle: 'Enter in your current activity level' },
+  { id: 'activity', title: 'How active are you currently?', subtitle: 'Choose your current activity level' },
   {
     id: 'focus',
     title: 'Where do you want to focus?',
@@ -58,11 +67,10 @@ const STEPS: Step[] = [
 
 const HOUR_OPTIONS = [0, 1, 2, 3].map((h) => ({ value: String(h), label: `${h} hr` }));
 const MINUTE_OPTIONS = Array.from({ length: 12 }, (_, i) => {
-  const m = i * 5; // 0, 5, 10, ... 55
+  const m = i * 5;
   return { value: String(m), label: `${m} min` };
 });
 
-/** "1 hr 20 min" / "45 min" style formatting. */
 function formatMinutes(total: number): string {
   const h = Math.floor(total / 60);
   const m = total % 60;
@@ -71,7 +79,21 @@ function formatMinutes(total: number): string {
   return `${h} hr ${m} min`;
 }
 
-/** A vertical list of selectable option cards (single-select). */
+function renderOptionIcon(value: string) {
+  switch (value) {
+    case 'Lose Fat':
+      return <FlameIcon size={18} />;
+    case 'Build Muscle':
+      return <DumbbellIcon size={18} />;
+    case 'Get Stronger':
+      return <TargetIcon size={18} />;
+    case 'All':
+      return <SparklesIcon size={18} />;
+    default:
+      return <ActivityIcon size={18} />;
+  }
+}
+
 function OptionCards({
   options,
   value,
@@ -95,8 +117,8 @@ function OptionCards({
             <span className="onb-option-label">{opt.label}</span>
             {opt.description && <span className="onb-option-desc">{opt.description}</span>}
           </span>
-          <span className="onb-option-icon" aria-hidden>
-            {opt.icon}
+          <span className="onb-option-icon" aria-hidden="true">
+            {renderOptionIcon(opt.value)}
           </span>
         </button>
       ))}
@@ -107,7 +129,7 @@ function OptionCards({
 export function Onboarding() {
   const navigate = useNavigate();
   const auth = useOptionalAuth();
-  const { pushToast, reloadFitnessData } = useApp();
+  const { pushToast, reloadFitnessData, regeneratePlan, generatingPlan } = useApp();
 
   const [stepIndex, setStepIndex] = useState(0);
   const [fullName, setFullName] = useState(() => auth?.user?.fullName || '');
@@ -121,16 +143,109 @@ export function Onboarding() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [savedUser, setSavedUser] = useState<UserRecord | null>(null);
+  const [existingRecord, setExistingRecord] = useState<UserRecord | null>(null);
 
-  if (auth?.user?.onboardingCompleted && !savedUser) {
-    return <Navigate to="/" replace />;
+  const isAlreadyOnboarded = Boolean(auth?.user?.onboardingCompleted && !savedUser);
+
+  useEffect(() => {
+    if (!isAlreadyOnboarded) return;
+    let cancelled = false;
+    void listUsers()
+      .then((res) => {
+        if (!cancelled && res.users?.[0]) {
+          setExistingRecord(res.users[0]);
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly if record list is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAlreadyOnboarded]);
+
+  if (isAlreadyOnboarded) {
+    const profile = existingRecord;
+    const groups = profile?.focusAreas ?? [];
+    const focusLabel =
+      groups.length === MUSCLE_GROUP_VALUES.length
+        ? 'Full Body'
+        : groups.length > 0
+          ? groups.map((g) => GROUP_LABELS[g] || g).join(', ')
+          : 'Balanced Full Body';
+
+    return (
+      <div className="onb">
+        <div className="onb-success">
+          <div className="onb-success-icon" aria-hidden="true">
+            <CheckCircleIcon size={28} />
+          </div>
+          <h1 className="onb-success-title">
+            Your FitPlanner Profile, {auth?.user?.fullName?.split(' ')[0] || 'Athlete'}
+          </h1>
+          <p className="onb-subtitle">
+            Your onboarding setup is complete and powers your personalized weekly schedule. You can
+            adjust goals, days, and equipment anytime on My Plan or regenerate with AI below.
+          </p>
+
+          {profile && (
+            <>
+              <div className="onb-id-card">
+                <span className="onb-id-label">Studio Member ID</span>
+                <span className="onb-id-value">{profile.userId}</span>
+              </div>
+
+              <ul className="onb-summary">
+                <li>
+                  <span>Motivation</span>
+                  <span>{profile.motivation}</span>
+                </li>
+                <li>
+                  <span>Experience</span>
+                  <span>{profile.experienceLevel}</span>
+                </li>
+                <li>
+                  <span>Activity level</span>
+                  <span>{profile.activityLevel}</span>
+                </li>
+                <li>
+                  <span>Focus areas</span>
+                  <span>{focusLabel}</span>
+                </li>
+                <li>
+                  <span>Days per week</span>
+                  <span>{profile.daysPerWeek}x</span>
+                </li>
+                <li>
+                  <span>Session duration</span>
+                  <span>{formatMinutes(profile.sessionDuration)}</span>
+                </li>
+              </ul>
+            </>
+          )}
+
+          <div className="onb-actions">
+            <Button
+              variant="secondary"
+              icon={<RefreshIcon size={15} />}
+              disabled={generatingPlan}
+              onClick={() => void regeneratePlan()}
+            >
+              {generatingPlan ? 'Generating AI plan…' : 'Regenerate AI plan'}
+            </Button>
+            <Button variant="primary" onClick={() => navigate('/')}>
+              Go to My Plan
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const step = STEPS[stepIndex];
   const isLastStep = stepIndex === STEPS.length - 1;
   const totalMinutes = hours * 60 + minutes;
 
-  // Whether the current step has an answer (controls the Continue button).
   const canContinue = (() => {
     switch (step.id) {
       case 'name':
@@ -206,13 +321,12 @@ export function Onboarding() {
     }
   }
 
-  // ------------------------------ success view ----------------------------
   if (savedUser) {
     return (
       <div className="onb">
         <div className="onb-success">
-          <div className="onb-success-icon" aria-hidden>
-            ✅
+          <div className="onb-success-icon" aria-hidden="true">
+            <CheckCircleIcon size={28} />
           </div>
           <h2 className="onb-success-title">
             You&apos;re all set, {savedUser.fullName.split(' ')[0]}!
@@ -225,7 +339,7 @@ export function Onboarding() {
           <div className="onb-id-card">
             <span className="onb-id-label">Your unique user ID</span>
             <span className="onb-id-value">{savedUser.userId}</span>
-            <button className="onb-btn onb-btn-ghost onb-btn-sm" onClick={copyId}>
+            <button type="button" className="onb-btn onb-btn-ghost onb-btn-sm" onClick={copyId}>
               Copy ID
             </button>
           </div>
@@ -262,7 +376,7 @@ export function Onboarding() {
           </ul>
 
           <div className="onb-actions">
-            <button className="onb-btn onb-btn-primary" onClick={() => navigate('/')}>
+            <button type="button" className="onb-btn onb-btn-primary" onClick={() => navigate('/')}>
               Go to my plan
             </button>
           </div>
@@ -271,12 +385,14 @@ export function Onboarding() {
     );
   }
 
-  // ------------------------------- wizard ---------------------------------
   return (
     <div className="onb">
       <div className="onb-head">
         <div className="onb-brand">
-          <span className="onb-brand-mark">FP</span> FitPlanner
+          <span className="onb-brand-mark">
+            <BrandMark size={17} />
+          </span>
+          <span>FitPlanner</span>
         </div>
         <div className="onb-step-count">
           Step {stepIndex + 1} of {STEPS.length}
@@ -391,12 +507,13 @@ export function Onboarding() {
 
       <div className="onb-actions">
         {stepIndex > 0 && (
-          <button className="onb-btn onb-btn-ghost" onClick={goBack} disabled={submitting}>
+          <button type="button" className="onb-btn onb-btn-ghost" onClick={goBack} disabled={submitting}>
             Back
           </button>
         )}
         {isLastStep ? (
           <button
+            type="button"
             className="onb-btn onb-btn-primary"
             onClick={submit}
             disabled={!canContinue || submitting}
@@ -404,7 +521,7 @@ export function Onboarding() {
             {submitting ? 'Generating AI plan…' : 'Finish & generate AI plan'}
           </button>
         ) : (
-          <button className="onb-btn onb-btn-primary" onClick={goNext} disabled={!canContinue}>
+          <button type="button" className="onb-btn onb-btn-primary" onClick={goNext} disabled={!canContinue}>
             Continue
           </button>
         )}

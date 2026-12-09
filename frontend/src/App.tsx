@@ -6,6 +6,7 @@ import { Layout } from './components/Layout';
 import { GuestOnlyRoute, ProtectedRoute } from './components/RouteGuards';
 import { MyPlan } from './pages/MyPlan';
 import { ExerciseLibrary } from './pages/ExerciseLibrary';
+import { AiExerciseFinder } from './pages/AiExerciseFinder';
 import { WorkoutLog } from './pages/WorkoutLog';
 import { Progress } from './pages/Progress';
 import { Onboarding } from './pages/Onboarding';
@@ -33,6 +34,7 @@ export default function App() {
                 <Route element={<Layout />}>
                   <Route index element={<MyPlan />} />
                   <Route path="/library" element={<ExerciseLibrary />} />
+                  <Route path="/finder" element={<AiExerciseFinder />} />
                   <Route path="/log" element={<WorkoutLog />} />
                   <Route path="/progress" element={<Progress />} />
                   <Route path="/get-started" element={<Onboarding />} />

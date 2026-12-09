@@ -1,5 +1,6 @@
 // ---------------------------------------------------------------------------
-// App shell: fixed top navigation bar + page header + content outlet.
+// App shell: top navigation bar (left brand, center 6 links, right AI shortcut
+// + user profile menu) + page header + content outlet.
 // ---------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +9,14 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { Toaster } from './Toaster';
 import { FitnessChatbot } from './FitnessChatbot';
+import {
+  BrandMark,
+  CloseIcon,
+  LogOutIcon,
+  MenuIcon,
+  SparklesIcon,
+  UserIcon,
+} from './Icons';
 import { formatLong, todayISO } from '../utils/date';
 import { getInitials } from '../utils/password';
 import { GOALS, labelOf } from '../data/meta';
@@ -21,22 +30,38 @@ const NAV: NavItem[] = [
   { to: '/get-started', label: 'Get Started' },
   { to: '/', label: 'My Plan' },
   { to: '/library', label: 'Exercise Library' },
+  { to: '/finder', label: 'AI Exercise Finder' },
   { to: '/log', label: 'Workout Log' },
   { to: '/progress', label: 'Progress' },
 ];
 
-function titleForPath(path: string): { title: string; subtitle: string } {
+function titleForPath(path: string): { title: string; subtitle: string } | null {
   switch (path) {
+    case '/':
     case '/get-started':
-      return { title: 'Get Started', subtitle: 'Answer a few questions to create your profile' };
+      return null;
     case '/library':
-      return { title: 'Exercise Library', subtitle: 'Browse exercises and add them to your plan' };
+      return {
+        title: 'Exercise Library',
+        subtitle: 'Explore guided movements, anatomy maps, and add exercises directly to your week.',
+      };
+    case '/finder':
+      return {
+        title: 'AI Exercise Finder',
+        subtitle: 'Describe what you want to train or select muscles below for tailored recommendations.',
+      };
     case '/log':
-      return { title: 'Workout Log', subtitle: 'Record and review your completed workouts' };
+      return {
+        title: 'Workout Log',
+        subtitle: 'Record completed sessions and review your training history.',
+      };
     case '/progress':
-      return { title: 'Progress', subtitle: 'Your activity summary and consistency' };
+      return {
+        title: 'Progress & Insights',
+        subtitle: 'Monitor weekly consistency, active minutes, and movement balance.',
+      };
     default:
-      return { title: 'My Plan', subtitle: 'Your personalized weekly schedule' };
+      return null;
   }
 }
 
@@ -44,19 +69,17 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { preferences, resetToSample, clearAll, pushToast } = useApp();
+  const { preferences, resetToSample, clearAll, pushToast, chatbotOpen, setChatbotOpen } = useApp();
   const [navOpen, setNavOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { title, subtitle } = titleForPath(location.pathname);
+  const pageHeader = titleForPath(location.pathname);
 
-  // Collapse the mobile menu whenever the route changes.
   useEffect(() => {
     setNavOpen(false);
     setMenuOpen(false);
   }, [location.pathname]);
 
-  // Close the profile menu on outside click or Escape.
   useEffect(() => {
     if (!menuOpen) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -84,22 +107,17 @@ export function Layout() {
     <div className="app-shell">
       <header className="topnav">
         <div className="topnav-inner">
-          <Link to="/" className="brand" aria-label="FitPlanner home">
-            <span className="brand-logo">FP</span>
-            <span className="brand-name">FitPlanner</span>
-          </Link>
-
-          <button
-            className="nav-toggle"
-            onClick={() => setNavOpen((v) => !v)}
-            aria-label="Toggle navigation"
-            aria-expanded={navOpen}
-          >
-            ☰
-          </button>
+          <div className="topnav-left">
+            <Link to="/" className="brand" aria-label="FitPlanner home">
+              <span className="brand-logo">
+                <BrandMark size={19} />
+              </span>
+              <span className="brand-name">FitPlanner</span>
+            </Link>
+          </div>
 
           <nav className={`nav${navOpen ? ' nav-open' : ''}`} aria-label="Main navigation">
-            {NAV.filter((item) => item.to !== '/get-started' || !user?.onboardingCompleted).map((item) => (
+            {NAV.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -112,9 +130,20 @@ export function Layout() {
           </nav>
 
           <div className="topnav-right">
-            <div className="topbar-date">{formatLong(todayISO())}</div>
+            <button
+              type="button"
+              className={`ai-nav-btn${chatbotOpen ? ' ai-nav-btn-active' : ''}`}
+              onClick={() => setChatbotOpen(!chatbotOpen)}
+              aria-label="Open AI Assistant"
+              title="Open AI Fitness Assistant"
+            >
+              <SparklesIcon size={15} />
+              <span>AI Assistant</span>
+            </button>
+
             <div className="profile" ref={menuRef}>
               <button
+                type="button"
                 className="avatar"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="Open profile menu"
@@ -122,7 +151,11 @@ export function Layout() {
                 aria-expanded={menuOpen}
                 title={user?.fullName || 'Account menu'}
               >
-                {getInitials(user?.fullName)}
+                {user?.fullName ? (
+                  <span className="avatar-initials">{getInitials(user.fullName)}</span>
+                ) : (
+                  <UserIcon size={17} />
+                )}
               </button>
               {menuOpen && (
                 <div className="profile-menu" role="menu">
@@ -133,10 +166,12 @@ export function Layout() {
                     </div>
                   )}
                   <div className="profile-menu-head">
-                    <span className="profile-menu-label">Current goal</span>
+                    <span className="profile-menu-label">Active goal</span>
                     <span className="profile-menu-goal">{labelOf(GOALS, preferences.goal)}</span>
+                    <span className="profile-menu-date">{formatLong(todayISO())}</span>
                   </div>
                   <button
+                    type="button"
                     className="profile-menu-item"
                     role="menuitem"
                     onClick={() => {
@@ -147,6 +182,7 @@ export function Layout() {
                     Load sample data
                   </button>
                   <button
+                    type="button"
                     className="profile-menu-item profile-menu-danger"
                     role="menuitem"
                     onClick={() => {
@@ -158,24 +194,38 @@ export function Layout() {
                   </button>
                   <div className="profile-menu-divider" />
                   <button
-                    className="profile-menu-item profile-menu-danger"
+                    type="button"
+                    className="profile-menu-item profile-menu-logout"
                     role="menuitem"
                     onClick={handleSignOut}
                   >
-                    Sign out
+                    <LogOutIcon size={15} />
+                    <span>Log out</span>
                   </button>
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              className="nav-toggle"
+              onClick={() => setNavOpen((v) => !v)}
+              aria-label="Toggle navigation"
+              aria-expanded={navOpen}
+            >
+              {navOpen ? <CloseIcon size={18} /> : <MenuIcon size={18} />}
+            </button>
           </div>
         </div>
       </header>
 
       <main className="content">
-        <div className="page-header">
-          <h1 className="page-title">{title}</h1>
-          <p className="page-subtitle">{subtitle}</p>
-        </div>
+        {pageHeader && (
+          <div className="page-header">
+            <h1 className="page-title">{pageHeader.title}</h1>
+            <p className="page-subtitle">{pageHeader.subtitle}</p>
+          </div>
+        )}
         <Outlet />
       </main>
 
