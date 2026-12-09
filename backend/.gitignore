@@ -1,0 +1,4 @@
+node_modules/
+.env
+# Generated data (the Excel "database" is recreated on first run).
+data/

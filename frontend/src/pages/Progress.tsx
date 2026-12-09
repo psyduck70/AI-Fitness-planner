@@ -1,0 +1,161 @@
+// ---------------------------------------------------------------------------
+// Page 4 — Progress
+// Weekly & monthly activity summary, charts, consistency and streak.
+//
+// NOTE: every number below is derived from the user's own workout log. The app
+// never invents body measurements, weight loss or other fitness results.
+// ---------------------------------------------------------------------------
+
+import { useMemo, useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { BarChart, ComparisonBar, type Metric } from '../components/charts';
+import { Card, Chip, EmptyState, ProgressBar, ProgressRing, SectionHeader, Stat } from '../components/ui';
+import {
+  dailySeries,
+  plannedVsCompleted,
+  summarize,
+  weeklyConsistency,
+  weeklySeries,
+} from '../logic/stats';
+import { formatDuration } from '../utils/date';
+
+export function Progress() {
+  const { log, plan } = useApp();
+
+  const [metric, setMetric] = useState<Metric>('completed');
+  const [range, setRange] = useState<7 | 30>(7);
+
+  const summary = useMemo(() => summarize(log), [log]);
+  const consistency = useMemo(() => weeklyConsistency(plan, log), [plan, log]);
+  const comparison = useMemo(() => plannedVsCompleted(plan, log), [plan, log]);
+  const daily = useMemo(() => dailySeries(log, range), [log, range]);
+  const weekly = useMemo(() => weeklySeries(log, 4), [log]);
+
+  const hasData = log.length > 0;
+
+  return (
+    <div className="page">
+      {/* --------------------------- Key statistics ---------------------------- */}
+      <div className="stat-grid">
+        <Stat label="Completed workouts" value={summary.completedEntries} hint="All time" icon="✅" tone="green" />
+        <Stat label="Total duration" value={formatDuration(summary.totalSeconds)} hint="Completed only" icon="⏱️" tone="blue" />
+        <Stat label="Weekly consistency" value={`${consistency}%`} hint="Plan days hit this week" icon="📆" tone="violet" />
+        <Stat label="Current streak" value={`${summary.streak} day${summary.streak === 1 ? '' : 's'}`} hint="Consecutive workout days" icon="🔥" tone="amber" />
+        <Stat label="Completion rate" value={`${summary.completionRate}%`} hint="Of all logged entries" icon="📊" tone="green" />
+        <Stat label="Active days" value={summary.activeDays} hint="Days with a completed workout" icon="🗓️" tone="blue" />
+      </div>
+
+      {/* ------------------------- Rings + comparison -------------------------- */}
+      <div className="progress-split">
+        <Card>
+          <SectionHeader title="Progress indicators" subtitle="Completion rate and weekly consistency" />
+          <div className="ring-row">
+            <div className="ring-block">
+              <ProgressRing value={summary.completionRate} sublabel="Completion" />
+              <p className="ring-caption">Share of logged entries marked completed.</p>
+            </div>
+            <div className="ring-block">
+              <ProgressRing value={consistency} sublabel="Consistency" size={132} />
+              <p className="ring-caption">Plan training days completed this week.</p>
+            </div>
+          </div>
+        </Card>
+
+        <Card>
+          <SectionHeader title="Planned vs completed" subtitle="This week (Mon–Sun)" />
+          <ComparisonBar
+            label="Training sessions"
+            planned={comparison.plannedSessions}
+            completed={comparison.completedSessions}
+          />
+          <ComparisonBar
+            label="Exercises logged"
+            planned={comparison.plannedActivities}
+            completed={comparison.completedEntries}
+          />
+          <div className="compare-summary">
+            <ProgressBar value={consistency} tone="green" />
+            <p className="muted small">
+              You completed {comparison.completedSessions} of {comparison.plannedSessions} planned sessions this week.
+            </p>
+          </div>
+        </Card>
+      </div>
+
+      {/* -------------------------------- Charts ------------------------------- */}
+      <Card>
+        <SectionHeader
+          title="Activity over time"
+          subtitle="Completed workouts and time spent, from your log"
+          action={
+            <div className="chip-row">
+              <Chip active={metric === 'completed'} onClick={() => setMetric('completed')}>
+                Workouts
+              </Chip>
+              <Chip active={metric === 'minutes'} onClick={() => setMetric('minutes')}>
+                Minutes
+              </Chip>
+            </div>
+          }
+        />
+
+        <div className="chart-toggle">
+          <Chip active={range === 7} onClick={() => setRange(7)}>
+            Last 7 days
+          </Chip>
+          <Chip active={range === 30} onClick={() => setRange(30)}>
+            Last 30 days
+          </Chip>
+        </div>
+
+        {hasData ? (
+          <BarChart
+            points={daily}
+            metric={metric}
+            tone="green"
+            unit={metric === 'minutes' ? 'min' : 'workouts'}
+          />
+        ) : (
+          <EmptyState
+            icon="📈"
+            title="No activity yet"
+            message="Once you log workouts, your daily activity chart will appear here."
+          />
+        )}
+      </Card>
+
+      <Card>
+        <SectionHeader title="Weekly summary" subtitle="Completed workouts per week (last 4 weeks)" />
+        {hasData ? (
+          <BarChart points={weekly} metric="completed" tone="violet" unit="workouts" />
+        ) : (
+          <EmptyState
+            icon="🗓️"
+            title="Nothing to summarise yet"
+            message="Log a few workouts and your weekly totals will show up here."
+          />
+        )}
+      </Card>
+
+      {/* ------------------------------- Disclaimer ---------------------------- */}
+      <Card className="disclaimer">
+        <div className="disclaimer-icon">📋</div>
+        <div>
+          <h3 className="disclaimer-title">A note about your progress</h3>
+          <p className="disclaimer-text">
+            These figures reflect only the workouts you have logged — activity counts, time spent and
+            consistency. This app intentionally does not estimate calories, weight change, body fat or
+            any other health outcome. For personalised advice, consult a qualified fitness or
+            healthcare professional.
+          </p>
+        </div>
+      </Card>
+
+      {!hasData && (
+        <div className="center">
+          <p className="muted">Tip: head to the Workout Log to record your first session.</p>
+        </div>
+      )}
+    </div>
+  );
+}

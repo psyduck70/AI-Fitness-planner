@@ -1,0 +1,17 @@
+{
+  "name": "fitness-planner-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Backend API for the Personal Fitness Planner. Stores onboarding users in an Excel workbook (.xlsx) and issues a unique ID per user.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2"
+  }
+}

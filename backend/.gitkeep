@@ -1,0 +1,5 @@
+# Backend placeholder — built in Phase 2.
+#
+# This folder will contain the Express + TypeScript API and the database layer
+# (preferences, exercises, workouts, sets) for the Personal Fitness Planner.
+# Nothing runs here yet; Phase 1 is the frontend-only build.
