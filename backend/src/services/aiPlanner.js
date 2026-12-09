@@ -129,7 +129,7 @@ function mapAiError(err) {
   if (err instanceof AiServiceError) return err;
   const status = Number(err?.status) || 500;
   const msg = String(err?.message || '');
-  console.error('[aiPlanner] Gemini request failed:', { status, message: msg.slice(0, 300) });
+  console.error(`[aiPlanner] Gemini request failed (status=${status}): ${msg.slice(0, 300)}`);
 
   if (status === 400 || msg.includes('API_KEY_INVALID')) {
     return new AiServiceError(
@@ -150,6 +150,13 @@ function mapAiError(err) {
       'AI plan generation quota was temporarily exceeded. Please try again shortly.',
       429,
       'RESOURCE_EXHAUSTED',
+    );
+  }
+  if (status === 503 || msg.includes('UNAVAILABLE') || msg.includes('high demand')) {
+    return new AiServiceError(
+      'AI plan generation is experiencing temporary high demand. Please try again in a moment.',
+      503,
+      'ServiceUnavailable',
     );
   }
   if (status === 404 || msg.includes('NOT_FOUND')) {
@@ -174,7 +181,7 @@ function parseJsonResponse(rawText) {
   return JSON.parse(cleaned);
 }
 
-async function generatePlanJsonWithRetry(ai, params, maxAttempts = 2) {
+async function generatePlanJsonWithRetry(ai, params, maxAttempts = 3) {
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -182,8 +189,8 @@ async function generatePlanJsonWithRetry(ai, params, maxAttempts = 2) {
       const text = (response.text ?? '').trim();
       try {
         return parseJsonResponse(text);
-      } catch (parseErr) {
-        console.error('[aiPlanner] Invalid JSON response:', text.slice(0, 300));
+      } catch {
+        console.warn(`[aiPlanner] Invalid JSON response (attempt ${attempt}/${maxAttempts})`);
         lastError = new AiServiceError(
           'AI returned an invalid plan format. Please try again.',
           500,
@@ -196,9 +203,15 @@ async function generatePlanJsonWithRetry(ai, params, maxAttempts = 2) {
       if (status && status >= 400 && status < 500 && status !== 429) {
         throw mapAiError(err);
       }
+      if (attempt < maxAttempts) {
+        console.warn(
+          `[aiPlanner] Transient Gemini failure (attempt ${attempt}/${maxAttempts}, status=${status || 'unknown'}), retrying...`,
+        );
+      }
     }
     if (attempt < maxAttempts) {
-      await new Promise((r) => setTimeout(r, 350 * attempt));
+      const delayMs = 450 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 200);
+      await new Promise((r) => setTimeout(r, delayMs));
     }
   }
   throw mapAiError(lastError);

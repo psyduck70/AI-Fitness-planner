@@ -27,7 +27,12 @@ const CHAT_TOOLS = [
           "Retrieve the logged-in user's actual preferences (goal, available days, equipment, minutes per session), onboarding profile, and current 7-day workout schedule.",
         parameters: {
           type: Type.OBJECT,
-          properties: {},
+          properties: {
+            includeSchedule: {
+              type: Type.BOOLEAN,
+              description: 'Whether to include the 7-day workout schedule (defaults to true).',
+            },
+          },
         },
       },
       {
@@ -174,11 +179,41 @@ function getGeminiClient() {
   });
 }
 
+function isTransientGeminiError(err) {
+  const status = Number(err?.status) || 0;
+  const msg = String(err?.message || '');
+  if ([429, 500, 502, 503, 504].includes(status)) return true;
+  if (/UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|temporarily|ECONNRESET|ETIMEDOUT|fetch failed/i.test(msg)) {
+    return true;
+  }
+  return status === 0;
+}
+
+async function generateChatContentWithRetry(ai, params, maxAttempts = 3) {
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (err) {
+      lastError = err;
+      if (!isTransientGeminiError(err) || attempt === maxAttempts) {
+        throw err;
+      }
+      const delayMs = 450 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 200);
+      console.warn(
+        `[chatbotService] Transient Gemini error (attempt ${attempt}/${maxAttempts}, status=${err?.status || 'unknown'}), retrying in ${delayMs}ms...`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  throw lastError;
+}
+
 function mapChatAiError(err) {
   if (err instanceof AiServiceError) return err;
   const status = Number(err?.status) || 500;
   const msg = String(err?.message || '');
-  console.error('[chatbotService] Gemini chat error:', { status, message: msg.slice(0, 300) });
+  console.error(`[chatbotService] Gemini chat error (status=${status}): ${msg.slice(0, 300)}`);
 
   if (status === 400 || msg.includes('API_KEY_INVALID')) {
     return new AiServiceError(
@@ -199,6 +234,13 @@ function mapChatAiError(err) {
       'AI assistant quota was temporarily exceeded. Please try again in a moment.',
       429,
       'RESOURCE_EXHAUSTED',
+    );
+  }
+  if (status === 503 || msg.includes('UNAVAILABLE') || msg.includes('high demand')) {
+    return new AiServiceError(
+      'FitPlanner AI Assistant is experiencing temporary high demand. Please try again in a moment.',
+      503,
+      'ServiceUnavailable',
     );
   }
   return new AiServiceError(
@@ -229,14 +271,15 @@ export async function runFitnessChatbotTurn({ userId, message, history = [] }) {
   const MAX_TOOL_ROUNDS = 4;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const allowTools = round < MAX_TOOL_ROUNDS;
     let response;
     try {
-      response = await ai.models.generateContent({
+      response = await generateChatContentWithRetry(ai, {
         model: MODEL_NAME,
         contents,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
-          tools: CHAT_TOOLS,
+          ...(allowTools ? { tools: CHAT_TOOLS } : {}),
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         },
       });
@@ -247,7 +290,7 @@ export async function runFitnessChatbotTurn({ userId, message, history = [] }) {
     const candidateContent = response.candidates?.[0]?.content;
     const functionCalls = response.functionCalls || [];
 
-    if (functionCalls.length === 0 || round === MAX_TOOL_ROUNDS) {
+    if (functionCalls.length === 0 || !allowTools) {
       const reply = (response.text ?? '').trim();
       return {
         reply:

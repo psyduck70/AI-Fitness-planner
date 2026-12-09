@@ -229,17 +229,29 @@ export async function findExercisesWithAI({
       catalogLines,
     ].join('\n');
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'You are FitPlanner AI Coach. Select the best matching exercises strictly from the provided catalog IDs and explain concisely why each fits.',
-        responseMimeType: 'application/json',
-        responseSchema: FINDER_SCHEMA,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      },
-    });
+    let response;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        response = await ai.models.generateContent({
+          model: MODEL_NAME,
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are FitPlanner AI Coach. Select the best matching exercises strictly from the provided catalog IDs and explain concisely why each fits.',
+            responseMimeType: 'application/json',
+            responseSchema: FINDER_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+        break;
+      } catch (retryErr) {
+        const status = Number(retryErr?.status) || 0;
+        if (attempt === 2 || (status >= 400 && status < 500 && status !== 429)) {
+          throw retryErr;
+        }
+        await new Promise((r) => setTimeout(r, 450));
+      }
+    }
 
     let rawText = (response.text ?? '').trim();
     if (rawText.startsWith('```')) {
