@@ -232,6 +232,14 @@ export function SunIcon(props: IconProps) {
   );
 }
 
+export function MoonIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
+    </IconBase>
+  );
+}
+
 export function MenuIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -267,6 +275,43 @@ export function AlertIcon(props: IconProps) {
       <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
       <line x1="12" y1="9" x2="12" y2="13" />
       <circle cx="12" cy="16.8" r="0.6" fill="currentColor" />
+    </IconBase>
+  );
+}
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <polygon points="7 5 19 12 7 19 7 5" />
+    </IconBase>
+  );
+}
+
+export function PauseIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <rect x="6.5" y="5" width="4" height="14" rx="1" />
+      <rect x="13.5" y="5" width="4" height="14" rx="1" />
+    </IconBase>
+  );
+}
+
+export function VolumeIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 6a8.5 8.5 0 0 1 0 12" />
+    </IconBase>
+  );
+}
+
+export function VolumeOffIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="22" y1="9" x2="16" y2="15" />
+      <line x1="16" y1="9" x2="22" y2="15" />
     </IconBase>
   );
 }

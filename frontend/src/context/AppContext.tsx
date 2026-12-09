@@ -640,3 +640,8 @@ export function useApp(): AppContextValue {
   if (!ctx) throw new Error('useApp must be used inside <AppProvider>');
   return ctx;
 }
+
+/** Optional variant of `useApp` for widgets that may also render standalone in tests. */
+export function useOptionalApp(): AppContextValue | null {
+  return useContext(AppContext);
+}

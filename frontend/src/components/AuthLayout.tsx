@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import wellnessHeroImg from '../assets/images/wellness_auth_hero.jpg';
 import { BrandMark, CheckIcon } from './Icons';
+import { ThemeToggle } from './ThemeToggle';
 import { Modal } from './ui';
 
 interface AuthLayoutProps {
@@ -46,6 +47,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
               </span>
               <span className="brand-name">FitPlanner</span>
             </Link>
+            <ThemeToggle compactOnMobile={false} />
           </div>
 
           <div className="auth-form-wrap">

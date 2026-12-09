@@ -14,7 +14,9 @@ import { dayMinutes } from '../logic/planner';
 import { weeklyConsistency } from '../logic/stats';
 import { DAY_ORDER, currentWeekDates, formatLong, formatShort, todayISO } from '../utils/date';
 import { AddExerciseModal } from '../components/AddExerciseModal';
+import { CalorieBurnEstimator } from '../components/CalorieBurnEstimator';
 import { EditActivityModal } from '../components/EditActivityModal';
+import { RestTimer } from '../components/RestTimer';
 import {
   CalendarIcon,
   CategoryIcon,
@@ -107,6 +109,12 @@ export function MyPlan() {
 
   const firstName = auth?.user?.fullName?.trim().split(' ')[0] || 'Athlete';
   const goalLabel = labelOf(GOALS, preferences.goal);
+  const nextPendingExercise = nextWorkoutDay?.day.activities.find((a) => !a.completed)?.name;
+  const activeRestContext = nextWorkoutDay
+    ? nextPendingExercise
+      ? `Next: ${nextPendingExercise}`
+      : nextWorkoutDay.day.label
+    : undefined;
 
   return (
     <div className="page">
@@ -277,6 +285,9 @@ export function MyPlan() {
         </Card>
       </div>
 
+      {/* ----------------------------- Rest Timer ------------------------------ */}
+      <RestTimer contextLabel={activeRestContext} />
+
       {/* ------------------------------- Overview Stats ------------------------------ */}
       <div className="stat-grid">
         <Stat
@@ -308,6 +319,9 @@ export function MyPlan() {
           tone="amber"
         />
       </div>
+
+      {/* ------------------------- Calorie Burn Estimator ---------------------- */}
+      <CalorieBurnEstimator />
 
       {/* ----------------------------- Preferences ----------------------------- */}
       <Card>

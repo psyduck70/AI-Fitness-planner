@@ -20,6 +20,19 @@
       rel="stylesheet"
     />
     <title>FitPlanner — Personal Fitness Planner</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('fitplanner:theme:v1');
+          if (t === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute('content', '#111512');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

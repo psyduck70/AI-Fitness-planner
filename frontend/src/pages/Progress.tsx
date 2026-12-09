@@ -6,6 +6,7 @@
 
 import { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { CalorieBurnEstimator } from '../components/CalorieBurnEstimator';
 import { BarChart, ComparisonBar, type Metric } from '../components/charts';
 import {
   ActivityIcon,
@@ -180,6 +181,9 @@ export function Progress() {
         )}
       </Card>
 
+      {/* ---------------------- Calorie Burn Estimator ------------------------- */}
+      <CalorieBurnEstimator />
+
       {/* ------------------------------- Disclaimer ---------------------------- */}
       <Card className="disclaimer">
         <div className="disclaimer-icon">
@@ -188,10 +192,9 @@ export function Progress() {
         <div>
           <h3 className="disclaimer-title">A note about your progress</h3>
           <p className="disclaimer-text">
-            These figures reflect only the workouts you have logged — activity counts, time spent and
-            consistency. This app intentionally does not estimate calories, weight change, body fat or
-            any other health outcome. For personalised advice, consult a qualified fitness or
-            healthcare professional.
+            Activity counts, time spent, and consistency come strictly from the workouts you have
+            logged. Calorie burn figures in the estimator use standard MET equations for general
+            wellness guidance rather than medical or nutritional prescriptions.
           </p>
         </div>
       </Card>

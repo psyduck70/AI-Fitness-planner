@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { RestTimer } from '../components/RestTimer';
 import type { LogEntry } from '../types';
 import { EXERCISES, EXERCISE_MAP } from '../data/exercises';
 import { summarize } from '../logic/stats';
@@ -284,6 +285,9 @@ export function WorkoutLog() {
           tone="amber"
         />
       </div>
+
+      {/* ------------------------------ Rest Timer ----------------------------- */}
+      <RestTimer />
 
       {/* -------------------------------- Toolbar ------------------------------ */}
       <Card>

@@ -9,6 +9,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { Toaster } from './Toaster';
 import { FitnessChatbot } from './FitnessChatbot';
+import { ThemeToggle } from './ThemeToggle';
 import {
   BrandMark,
   CloseIcon,
@@ -130,6 +131,8 @@ export function Layout() {
           </nav>
 
           <div className="topnav-right">
+            <ThemeToggle />
+
             <button
               type="button"
               className={`ai-nav-btn${chatbotOpen ? ' ai-nav-btn-active' : ''}`}

@@ -3713,6 +3713,542 @@ img {
 }
 
 /* ---------------------------------------------------------------------------
+   Calorie Burn Estimator Widget
+   --------------------------------------------------------------------------- */
+
+.calorie-header-meta {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calorie-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.calorie-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.calorie-top-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.calorie-control-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.calorie-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calorie-sub-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.calorie-duration-readout {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calorie-unit-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+  gap: 2px;
+}
+
+.calorie-unit-btn {
+  min-width: 38px;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.calorie-unit-btn:hover {
+  color: var(--text);
+}
+
+.calorie-unit-btn.active {
+  background: var(--surface);
+  color: var(--primary-dark);
+  box-shadow: var(--shadow-xs);
+}
+
+.calorie-number-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.calorie-number-input {
+  padding-right: 44px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.calorie-input-suffix {
+  position: absolute;
+  right: 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.calorie-field-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.calorie-slider {
+  width: 100%;
+  height: 6px;
+  margin-top: 4px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.calorie-quick-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.calorie-intensity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.calorie-intensity-btn {
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.calorie-intensity-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.calorie-intensity-btn.active {
+  background: var(--surface-2);
+  border-color: var(--primary);
+}
+
+.calorie-intensity-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calorie-intensity-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.calorie-intensity-btn.active .calorie-intensity-name {
+  color: var(--primary-dark);
+}
+
+.calorie-intensity-met {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calorie-intensity-btn.active .calorie-intensity-met {
+  color: var(--primary-dark);
+}
+
+.calorie-intensity-cue {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.calorie-output {
+  background: var(--surface-muted);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.calorie-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.calorie-result-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary-dark);
+}
+
+.calorie-result-weight {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.calorie-result-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.calorie-result-kcal {
+  font-size: clamp(32px, 3.6vw, 42px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.calorie-result-unit {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.calorie-result-meta {
+  margin: -6px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.calorie-weekly-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calorie-weekly-label {
+  font-size: 13px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.calorie-weekly-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calorie-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.calorie-compare-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.calorie-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.calorie-compare-row {
+  display: grid;
+  grid-template-columns: 78px 1fr 68px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.calorie-compare-name {
+  color: var(--text-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.calorie-compare-row.active .calorie-compare-name {
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
+.calorie-compare-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.calorie-compare-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #b7c6a5;
+  transition: width 200ms ease, background 160ms ease;
+}
+
+.calorie-compare-fill.active {
+  background: var(--primary);
+}
+
+.calorie-compare-kcal {
+  text-align: right;
+  color: var(--text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calorie-compare-row.active .calorie-compare-kcal {
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+
+.calorie-note {
+  margin: auto 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------------------
+   Rest Timer Widget
+   --------------------------------------------------------------------------- */
+
+.rest-timer-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rest-timer-set-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rest-timer-clear-sets {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rest-timer-clear-sets:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.rest-timer-sound-btn {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.rest-timer-sound-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.rest-timer-sound-btn.active {
+  background: var(--surface-2);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.rest-timer-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.rest-timer-display {
+  background: var(--surface-muted);
+  border-radius: var(--radius-md);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  transition: background 180ms ease;
+}
+
+.rest-timer-display-done {
+  background: var(--surface-2);
+}
+
+.rest-timer-display .ring-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-timer-nudge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rest-timer-nudge-btn {
+  height: 34px;
+  min-width: 54px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.rest-timer-nudge-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary-dark);
+  background: var(--surface-hover);
+}
+
+.rest-timer-done-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  text-align: center;
+}
+
+.rest-timer-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rest-timer-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rest-timer-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.rest-timer-custom-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rest-timer-custom-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rest-timer-custom-input {
+  width: 112px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.rest-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+/* ---------------------------------------------------------------------------
    Responsive Breakpoints
    --------------------------------------------------------------------------- */
 
@@ -3774,6 +4310,11 @@ img {
   .log-toolbar {
     grid-template-columns: 1fr;
   }
+
+  .calorie-grid,
+  .rest-timer-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {
@@ -3822,5 +4363,19 @@ img {
 
   .pw-rules {
     grid-template-columns: 1fr;
+  }
+
+  .calorie-top-inputs,
+  .calorie-intensity-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .calorie-output {
+    padding: 16px;
+  }
+
+  .rest-timer-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
