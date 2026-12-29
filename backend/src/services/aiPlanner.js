@@ -14,7 +14,7 @@ import {
   mapMotivationToGoal,
 } from './planDefaults.js';
 
-const MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 const DAY_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 // Canonical catalog mirroring frontend/src/data/exercises.ts so AI-selected
@@ -107,7 +107,7 @@ const PLAN_SCHEMA = {
 };
 
 function getClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     throw new AiServiceError(
       'AI plan generation requires a Gemini API key in Settings > Secrets.',
@@ -131,17 +131,24 @@ function mapAiError(err) {
   const msg = String(err?.message || '');
   console.error(`[aiPlanner] Gemini request failed (status=${status}): ${msg.slice(0, 300)}`);
 
-  if (status === 400 || msg.includes('API_KEY_INVALID')) {
+  if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(msg)) {
     return new AiServiceError(
       'The configured Gemini API key appears invalid. Please check Settings > Secrets.',
       400,
       'API_KEY_INVALID',
     );
   }
+  if (status === 400) {
+    return new AiServiceError(
+      'The AI plan request was rejected by Gemini. Please try again.',
+      400,
+      'INVALID_ARGUMENT',
+    );
+  }
   if (status === 403 || msg.includes('PERMISSION_DENIED')) {
     return new AiServiceError(
       'Gemini API access was denied for the current key. Please check Settings > Secrets.',
-      400,
+      403,
       'PERMISSION_DENIED',
     );
   }
@@ -418,7 +425,7 @@ export async function generatePersonalizedPlanWithAI({
         'You are FitPlanner AI, an evidence-based strength and conditioning coach. Return valid JSON matching the schema. Prioritize the user focus muscle areas, respect experience/activity levels and equipment constraints, and balance effort with recovery.',
       responseMimeType: 'application/json',
       responseSchema: PLAN_SCHEMA,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
     },
   });
 

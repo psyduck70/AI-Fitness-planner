@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// AI Exercise Finder service using Gemini (`gemini-4-hydrogen`) with
+// AI Exercise Finder service using Gemini (`gemini-3.5-flash-lite`) with
 // deterministic catalog-matching fallback so search always returns curated
 // exercises grounded strictly in FitPlanner's Exercise Library.
 // ---------------------------------------------------------------------------
@@ -8,7 +8,7 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { EXERCISE_BY_ID, EXERCISES_CATALOG, MUSCLE_DISPLAY_NAMES } from './exerciseCatalog.js';
 import { getUserFitnessContext } from './fitnessTools.js';
 
-const MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 
 const GROUP_TO_MUSCLES = {
   abs: ['rectus_abdominis', 'obliques'],
@@ -240,7 +240,7 @@ export async function findExercisesWithAI({
               'You are FitPlanner AI Coach. Select the best matching exercises strictly from the provided catalog IDs and explain concisely why each fits.',
             responseMimeType: 'application/json',
             responseSchema: FINDER_SCHEMA,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
           },
         });
         break;
@@ -296,7 +296,9 @@ export async function findExercisesWithAI({
       recommendations: validRecs,
     };
   } catch (err) {
-    console.warn('[exerciseFinder] Falling back to catalog match:', err?.message || err);
+    console.warn(
+      `[exerciseFinder] Falling back to catalog match (status=${err?.status || 'unknown'}): ${err?.message || err}`,
+    );
     return buildFallbackRecommendations(filters);
   }
 }

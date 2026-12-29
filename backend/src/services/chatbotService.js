@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // FitPlanner AI Assistant conversational service.
 //
-// Uses Gemini (`gemini-4-hydrogen`) with structured function calling to answer
+// Uses Gemini (`gemini-3.5-flash-lite`) with structured function calling to answer
 // questions from the authenticated user's real FitPlanner records and Exercise
 // Library, and safely update the user's own weekly plan or workout log.
 // ---------------------------------------------------------------------------
@@ -16,7 +16,7 @@ import {
   updateUserWeeklyPlan,
 } from './fitnessTools.js';
 
-const MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 
 const CHAT_TOOLS = [
   {
@@ -186,7 +186,7 @@ function isTransientGeminiError(err) {
   if (/UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|temporarily|ECONNRESET|ETIMEDOUT|fetch failed/i.test(msg)) {
     return true;
   }
-  return status === 0;
+  return false;
 }
 
 async function generateChatContentWithRetry(ai, params, maxAttempts = 3) {
@@ -215,17 +215,24 @@ function mapChatAiError(err) {
   const msg = String(err?.message || '');
   console.error(`[chatbotService] Gemini chat error (status=${status}): ${msg.slice(0, 300)}`);
 
-  if (status === 400 || msg.includes('API_KEY_INVALID')) {
+  if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(msg)) {
     return new AiServiceError(
       'The configured Gemini API key appears invalid. Please check Settings > Secrets.',
       400,
       'API_KEY_INVALID',
     );
   }
+  if (status === 400) {
+    return new AiServiceError(
+      'The AI assistant request was rejected by Gemini. Please try rephrasing or starting a new chat.',
+      400,
+      'INVALID_ARGUMENT',
+    );
+  }
   if (status === 403 || msg.includes('PERMISSION_DENIED')) {
     return new AiServiceError(
       'Gemini API access was denied for the current key. Please check Settings > Secrets.',
-      400,
+      403,
       'PERMISSION_DENIED',
     );
   }
@@ -280,7 +287,7 @@ export async function runFitnessChatbotTurn({ userId, message, history = [] }) {
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
           ...(allowTools ? { tools: CHAT_TOOLS } : {}),
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
         },
       });
     } catch (err) {
